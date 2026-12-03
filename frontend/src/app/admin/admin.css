@@ -1,0 +1,43 @@
+/* Motion + small visual touches for the Manima admin console. Respects reduced-motion. */
+@keyframes adm-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes adm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes adm-pop { from { opacity: 0; transform: scale(.96) translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes adm-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes adm-shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+@keyframes adm-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes adm-toast { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes adm-pulse { 0%, 100% { box-shadow: 0 0 0 0 currentColor; } 50% { box-shadow: 0 0 0 4px transparent; } }
+
+.adm-fade-up { animation: adm-fade-up .45s cubic-bezier(.2,.7,.2,1) both; }
+.adm-fade { animation: adm-fade .3s ease both; }
+.adm-pop { animation: adm-pop .28s cubic-bezier(.2,.8,.2,1) both; }
+.adm-toast { animation: adm-toast .3s cubic-bezier(.2,.8,.2,1) both; }
+.adm-grow { transform-origin: left; animation: adm-grow .8s cubic-bezier(.2,.7,.2,1) both; }
+.adm-stagger > * { animation: adm-fade-up .45s cubic-bezier(.2,.7,.2,1) both; }
+.adm-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.adm-stagger > *:nth-child(2) { animation-delay: 50ms; }
+.adm-stagger > *:nth-child(3) { animation-delay: 100ms; }
+.adm-stagger > *:nth-child(4) { animation-delay: 150ms; }
+.adm-stagger > *:nth-child(5) { animation-delay: 200ms; }
+.adm-stagger > *:nth-child(6) { animation-delay: 250ms; }
+.adm-stagger > *:nth-child(7) { animation-delay: 300ms; }
+.adm-stagger > *:nth-child(n+8) { animation-delay: 340ms; }
+.adm-dot-live { animation: adm-pulse 2s ease-in-out infinite; }
+
+@media (max-width: 639px) { .adm-sheet { animation: adm-sheet .3s cubic-bezier(.2,.8,.2,1) both; } }
+@media (min-width: 640px) { .adm-sheet { animation: adm-pop .25s cubic-bezier(.2,.8,.2,1) both; } }
+
+.adm-skeleton {
+  background: linear-gradient(90deg, rgb(241 245 249) 0px, rgb(226 232 240) 120px, rgb(241 245 249) 240px);
+  background-size: 800px 100%;
+  animation: adm-shimmer 1.3s linear infinite;
+}
+
+.adm-root { font-feature-settings: "cv11", "ss01"; }
+.adm-num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-fade-up, .adm-fade, .adm-pop, .adm-toast, .adm-grow, .adm-sheet, .adm-stagger > *, .adm-dot-live, .adm-skeleton {
+    animation: none !important;
+  }
+}

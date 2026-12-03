@@ -14,7 +14,8 @@ from app.core.deps import require_platform_admin
 from app.core.entitlements import effective_limits, enabled_features, usage
 from app.core.errors import bad_request, not_found
 from app.models import (
-    AuditLog, Feature, Member, Organization, OrgFeatureOverride, OrgStatus, Plan, PlanFeature, SaasInvoice, User,
+    AuditLog, Branch, Feature, Member, Organization, OrgFeatureOverride, OrgStatus, OrgUser, Plan, PlanFeature,
+    SaasInvoice, StaffRole, User,
 )
 from app.modules.onboarding import SignupIn, create_organization
 
@@ -26,14 +27,67 @@ def _monthly_value(org: Organization) -> Decimal:
     return (p.price_yearly / 12) if org.billing_cycle == "yearly" else p.price_monthly
 
 
+def _owner(db: Session, org_id: int) -> dict | None:
+    ou = db.scalar(select(OrgUser).where(OrgUser.org_id == org_id, OrgUser.role == StaffRole.owner)
+                   .order_by(OrgUser.id).limit(1))
+    if not ou:
+        return None
+    u = ou.user
+    return {"id": u.id, "name": u.full_name, "email": u.email, "phone": u.phone, "last_login_at": u.last_login_at}
+
+
+def _attention(org: Organization, use: dict, limits: dict) -> list[dict]:
+    """Plain-language reasons a gym needs Manima's attention, most urgent first."""
+    today = date.today()
+    out: list[dict] = []
+    if org.status == OrgStatus.suspended:
+        out.append({"level": "danger", "code": "suspended", "text": "Suspended: the gym cannot use Gym-OS"})
+    if org.status == OrgStatus.past_due:
+        out.append({"level": "danger", "code": "past_due", "text": "Payment overdue: in grace period, collect payment"})
+    if org.status == OrgStatus.trial and org.trial_ends_at:
+        days = (org.trial_ends_at - today).days
+        if days < 0:
+            out.append({"level": "danger", "code": "trial_over", "text": "Free trial has ended without payment"})
+        elif days <= 7:
+            out.append({"level": "warn", "code": "trial_ending",
+                        "text": f"Free trial ends in {days} day{'s' if days != 1 else ''}: convert to paid"})
+    if org.status == OrgStatus.active and org.subscription_ends_at:
+        days = (org.subscription_ends_at - today).days
+        if days <= 7:
+            out.append({"level": "warn", "code": "renewal_due",
+                        "text": "Subscription has lapsed" if days < 0 else f"Renewal due in {days} day{'s' if days != 1 else ''}"})
+    for key, label in (("max_members", "members"), ("max_branches", "branches"), ("max_staff", "staff")):
+        lim = limits.get(key, -1)
+        if key == "max_branches" and (lim is None or lim <= 1):
+            continue  # a single-gym account at 1 of 1 branches is normal, not an upsell signal
+        if lim and lim > 0 and use.get(key, 0) >= lim * 0.9:
+            out.append({"level": "info", "code": f"limit_{label}",
+                        "text": f"Using {use.get(key, 0)} of {lim} {label}: suggest an upgrade"})
+    if hasattr(org, "went_live_at") and org.went_live_at is None and org.status in (OrgStatus.trial, OrgStatus.active) \
+            and org.created_at and (date.today() - org.created_at.date()).days >= 3:
+        out.append({"level": "info", "code": "not_live",
+                    "text": "Hasn't finished setup or started the gym yet: offer help"})
+    if limits.get("monthly_message_credits", 0) > 0 and org.message_credits < 50:
+        out.append({"level": "info", "code": "low_credits", "text": f"Only {org.message_credits} message credits left"})
+    return out
+
+
 def _org_summary(db: Session, org: Organization) -> dict:
-    return {
+    use, limits = usage(db, org.id), effective_limits(org)
+    out = {
         "id": org.id, "name": org.name, "slug": org.slug, "type": org.type.value, "status": org.status.value,
-        "plan": org.plan.code, "billing_cycle": org.billing_cycle, "trial_ends_at": org.trial_ends_at,
+        "plan": org.plan.code, "plan_name": org.plan.name, "billing_cycle": org.billing_cycle,
+        "monthly_value": round(_monthly_value(org), 2), "trial_ends_at": org.trial_ends_at,
         "subscription_ends_at": org.subscription_ends_at, "email": org.email, "phone": org.phone,
-        "message_credits": org.message_credits, "usage": usage(db, org.id), "limits": effective_limits(org),
-        "created_at": org.created_at,
+        "message_credits": org.message_credits, "usage": use, "limits": limits,
+        "limit_overrides": org.limit_overrides or {}, "owner": _owner(db, org.id),
+        "attention": _attention(org, use, limits), "created_at": org.created_at,
     }
+    # Setup wizard state, only once the gym-app setup migration adds these columns.
+    for k in ("went_live_at", "setup_state"):
+        if hasattr(Organization, k):
+            out[k] = getattr(org, k)
+    return out
 
 
 @router.get("/dashboard")
@@ -56,7 +110,26 @@ def dashboard(db: Session = Depends(get_db)):
         "renewals_due_7d": [{"id": o.id, "name": o.name, "subscription_ends_at": o.subscription_ends_at}
                             for o in paying if o.subscription_ends_at and o.subscription_ends_at <= soon],
         "members_total": db.scalar(select(func.count()).select_from(Member)) or 0,
+        "needs_attention": _needs_attention(db, orgs),
+        "recent_signups": [{"id": o.id, "name": o.name, "status": o.status.value, "plan": o.plan.name,
+                            "created_at": o.created_at}
+                           for o in sorted(orgs, key=lambda o: o.created_at, reverse=True)[:5]],
     }
+
+
+_LEVEL_RANK = {"danger": 0, "warn": 1, "info": 2}
+
+
+def _needs_attention(db: Session, orgs: list[Organization]) -> list[dict]:
+    rows = []
+    for o in orgs:
+        if o.status == OrgStatus.cancelled:
+            continue
+        items = _attention(o, usage(db, o.id), effective_limits(o))
+        if items:
+            rows.append({"id": o.id, "name": o.name, "status": o.status.value, "plan": o.plan.name, "items": items})
+    rows.sort(key=lambda r: min(_LEVEL_RANK[i["level"]] for i in r["items"]))
+    return rows[:20]
 
 
 # ---------------- Tenants ----------------
@@ -100,18 +173,23 @@ def _org(db: Session, org_id: int) -> Organization:
 
 
 @router.get("/tenants")
-def list_tenants(q: str | None = None, status: OrgStatus | None = None, page: int = Query(1, ge=1),
+def list_tenants(q: str | None = None, status: OrgStatus | None = None, plan: str | None = None, page: int = Query(1, ge=1),
                  size: int = Query(25, le=100), db: Session = Depends(get_db)):
     stmt = select(Organization)
     if q:
         like = f"%{q.lower()}%"
         stmt = stmt.where(or_(func.lower(Organization.name).like(like), Organization.phone.like(like),
                               func.lower(Organization.email).like(like)))
+    if plan:
+        stmt = stmt.join(Plan, Organization.plan_id == Plan.id).where(Plan.code == plan)
+    counts = {s.value: 0 for s in OrgStatus}
+    for st, n in db.execute(select(Organization.status, func.count()).group_by(Organization.status)):
+        counts[st.value] = n
     if status:
         stmt = stmt.where(Organization.status == status)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Organization.id.desc()).offset((page - 1) * size).limit(size))
-    return {"total": total, "items": [_org_summary(db, o) for o in rows]}
+    return {"total": total, "counts": counts, "items": [_org_summary(db, o) for o in rows]}
 
 
 @router.post("/tenants", status_code=201)
@@ -124,6 +202,15 @@ def create_tenant(body: TenantCreateIn, admin: User = Depends(require_platform_a
     return _org_summary(db, org)
 
 
+def _setup(db: Session, org: Organization) -> dict | None:
+    """Setup-wizard progress for this gym, when the setup wizard module is present."""
+    try:
+        from app.core.setup import setup_summary  # added by the gym-app setup wizard work
+    except ImportError:
+        return None
+    return setup_summary(db, org, enabled_features(db, org))
+
+
 @router.get("/tenants/{org_id}")
 def tenant_detail(org_id: int, db: Session = Depends(get_db)):
     org = _org(db, org_id)
@@ -133,6 +220,14 @@ def tenant_detail(org_id: int, db: Session = Depends(get_db)):
         "features_enabled": sorted(enabled_features(db, org)),
         "plan_features": sorted(f.feature_key for f in org.plan.features),
         "overrides": [{"feature": o.feature_key, "enabled": o.enabled, "note": o.note} for o in org.feature_overrides],
+        "branches": [{"id": b.id, "name": b.name, "area": b.area, "code": b.code, "is_active": b.is_active,
+                      "members": db.scalar(select(func.count()).select_from(Member)
+                                          .where(Member.home_branch_id == b.id)) or 0}
+                     for b in db.scalars(select(Branch).where(Branch.org_id == org.id).order_by(Branch.id))],
+        "staff": [{"name": ou.user.full_name, "role": ou.role.value, "is_active": ou.is_active,
+                   "last_login_at": ou.user.last_login_at}
+                  for ou in db.scalars(select(OrgUser).where(OrgUser.org_id == org.id).order_by(OrgUser.id))],
+        "setup": _setup(db, org),
         "invoices": [{"id": i.id, "kind": i.kind, "amount": i.amount, "period_start": i.period_start,
                       "period_end": i.period_end, "credits": i.credits, "status": i.status, "paid_at": i.paid_at}
                      for i in invoices],
@@ -224,6 +319,21 @@ def add_credits(org_id: int, body: CreditsIn, admin: User = Depends(require_plat
     return {"message_credits": org.message_credits}
 
 
+class SupportIn(BaseModel):
+    reason: str = Field("", max_length=200)
+
+
+@router.post("/tenants/{org_id}/support-session", status_code=201)
+def open_support_session(org_id: int, body: SupportIn, admin: User = Depends(require_platform_admin),
+                         db: Session = Depends(get_db)):
+    """Record that a Manima admin is entering a gym's app as support, before the UI switches into it."""
+    org = _org(db, org_id)
+    audit(db, "support.open", user_id=admin.id, org_id=org.id, entity="organization", entity_id=org.id,
+          reason=body.reason)
+    db.commit()
+    return {"org_id": org.id}
+
+
 # ---------------- Plans & features ----------------
 class PlanIn(BaseModel):
     code: str = Field(pattern="^[a-z0-9_]{2,32}$")
@@ -292,7 +402,8 @@ def update_plan(plan_id: int, body: PlanPatchIn, db: Session = Depends(get_db)):
 
 @router.get("/features")
 def list_features(db: Session = Depends(get_db)):
-    return [{"key": f.key, "name": f.name, "category": f.category, "is_globally_enabled": f.is_globally_enabled}
+    return [{"key": f.key, "name": f.name, "category": f.category, "description": f.description or "",
+             "is_globally_enabled": f.is_globally_enabled}
             for f in db.scalars(select(Feature).order_by(Feature.category, Feature.key))]
 
 
@@ -310,8 +421,12 @@ def kill_switch(key: str, body: FeatureToggleIn, admin: User = Depends(require_p
 
 @router.get("/audit")
 def audit_log(org_id: int | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
-    stmt = select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
+    stmt = (select(AuditLog, User.full_name, Organization.name)
+            .outerjoin(User, AuditLog.user_id == User.id)
+            .outerjoin(Organization, AuditLog.org_id == Organization.id)
+            .order_by(AuditLog.id.desc()).limit(limit))
     if org_id:
         stmt = stmt.where(AuditLog.org_id == org_id)
-    return [{"id": a.id, "org_id": a.org_id, "user_id": a.user_id, "action": a.action, "entity": a.entity,
-             "entity_id": a.entity_id, "data": a.data, "at": a.created_at} for a in db.scalars(stmt)]
+    return [{"id": a.id, "org_id": a.org_id, "org_name": org_name, "user_id": a.user_id, "user_name": user_name,
+             "action": a.action, "entity": a.entity, "entity_id": a.entity_id, "data": a.data, "at": a.created_at}
+            for a, user_name, org_name in db.execute(stmt)]
