@@ -7,7 +7,7 @@ ROLE_PERMISSIONS: dict[StaffRole, set[str]] = {
     StaffRole.manager: {
         "branches.read", "members.read", "members.write", "plans.read", "plans.write",
         "subscriptions.write", "attendance.read", "attendance.write", "payments.read", "payments.write",
-        "payments.void", "staff.read", "reports.read", "leads.read", "leads.write",
+        "payments.void", "staff.read", "reports.read", "leads.read", "leads.write", "expenses.write",
     },
     StaffRole.front_desk: {
         "branches.read", "members.read", "members.write", "plans.read", "subscriptions.write",
@@ -15,7 +15,7 @@ ROLE_PERMISSIONS: dict[StaffRole, set[str]] = {
     },
     StaffRole.trainer: {"branches.read", "members.read", "attendance.read", "attendance.write"},
     StaffRole.accountant: {"branches.read", "members.read", "payments.read", "payments.write", "payments.void",
-                           "reports.read"},
+                           "reports.read", "expenses.write"},
 }
 
 

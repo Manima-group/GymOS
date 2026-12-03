@@ -63,6 +63,9 @@ class Api:
     def put(self, path, json=None, **kw):
         return self.c.put(API + path, json=json, headers=self._h(kw.pop("headers", None)), **kw)
 
+    def delete(self, path, **kw):
+        return self.c.delete(API + path, headers=self._h(kw.pop("headers", None)), **kw)
+
     def login(self, login, password):
         r = self.c.post(API + "/auth/login", json={"login": login, "password": password})
         assert r.status_code == 200, r.text

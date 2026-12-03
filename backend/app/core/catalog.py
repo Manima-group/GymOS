@@ -18,10 +18,10 @@ FEATURES: dict[str, tuple[str, str]] = {
     "classes": ("Class scheduling (coming soon)", "growth"),
     "staff_attendance": ("Staff attendance", "growth"),
     "multi_branch_dashboard": ("Consolidated multi-branch dashboard", "growth"),
-    "reports_advanced": ("Advanced reports (coming soon)", "growth"),
+    "reports_advanced": ("Advanced reports (revenue, renewals, plans, attendance)", "growth"),
     "data_export": ("CSV/Excel export", "growth"),
     "workouts": ("Workout & diet plans (coming soon)", "premium"),
-    "expenses": ("Expenses & P&L (coming soon)", "premium"),
+    "expenses": ("Expenses & profit/loss", "premium"),
     "pos": ("POS / inventory (coming soon)", "premium"),
     "qr_rotating": ("Rotating anti-cheat QR", "premium"),
     "geofence": ("Geofenced check-in", "premium"),
@@ -35,7 +35,8 @@ FEATURES: dict[str, tuple[str, str]] = {
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
-OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary"]
+OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
+          "reports_advanced"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -46,6 +47,11 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
               "amount. No gateway fees.",
     "whatsapp_click_to_chat": "Daily lists of members to remind (expiring, expired, dues, birthdays, inactive) "
                               "with one-tap WhatsApp links from the gym phone. No WhatsApp API needed.",
+    "expenses": "Record rent, salaries, electricity and other spends per branch; monthly profit & loss "
+                "against collections.",
+    "reports_advanced": "Revenue by day/week/month and payment method, renewal rate, sales by plan, "
+                        "attendance trends.",
+    "data_export": "Download members and payments as Excel.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }
@@ -53,9 +59,9 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
 _BASIC = ["members", "memberships", "attendance_qr", "payments", "invoices", "reminders_email", "member_app"]
 _PLUS = _BASIC + [
     "reminders_sms", "membership_freeze", "crm", "trainers", "classes",
-    "staff_attendance", "multi_branch_dashboard", "reports_advanced", "data_export",
+    "staff_attendance", "multi_branch_dashboard", "data_export",
 ]
-_PREMIUM = _PLUS + ["reminders_whatsapp", "workouts", "expenses", "pos", "qr_rotating", "geofence", "white_label"]
+_PREMIUM = _PLUS + ["reminders_whatsapp", "workouts", "pos", "qr_rotating", "geofence", "white_label"]
 
 DEFAULT_PLANS = [
     {
