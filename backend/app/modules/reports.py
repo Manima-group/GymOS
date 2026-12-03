@@ -7,12 +7,13 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 
 from app.core.audit import audit
+from app.core.codes import ensure_code_free, staff_display_id
 from app.core.deps import TenantContext, get_tenant, require
 from app.core.entitlements import effective_limits, usage
 from app.core.errors import forbidden
 from app.core.utils import normalize_phone
 from app.models import (
-    Attendance, Branch, Lead, Member, MemberSubscription, Notification, Payment, SubscriptionStatus,
+    Attendance, Branch, Lead, Member, MemberSubscription, Notification, OrgUser, Payment, StaffRole, SubscriptionStatus,
 )
 
 router = APIRouter(tags=["dashboard & crm"])
@@ -101,8 +102,9 @@ class SettingsPatch(BaseModel):
     gstin: str | None = Field(None, max_length=20, pattern=r"^[0-9A-Za-z]*$")
     tax_percent: Decimal | None = Field(None, ge=0, le=28)
     branding: Branding | None = None
+    gym_code: str | None = Field(None, max_length=20)
 
-    @field_validator("email", "phone", "gstin", mode="before")
+    @field_validator("email", "phone", "gstin", "gym_code", mode="before")
     @classmethod
     def blank_is_none(cls, v):
         return None if isinstance(v, str) and not v.strip() else v
@@ -115,16 +117,22 @@ def context(ctx: TenantContext = Depends(get_tenant)):
         audit(ctx.db, "support.access", user_id=ctx.user.id, org_id=ctx.org_id)
         ctx.db.commit()
     o = ctx.org
+    branch = ctx.db.get(Branch, ctx.branch_id) if ctx.branch_id else None
+    ou = None if ctx.impersonating else ctx.db.scalar(
+        select(OrgUser).where(OrgUser.org_id == o.id, OrgUser.user_id == ctx.user.id))
     return {"org_id": o.id, "name": o.name, "type": o.type.value, "status": o.status.value, "plan": o.plan.code,
             "role": ctx.role.value, "branch_id": ctx.branch_id, "features": sorted(ctx.features),
-            "impersonating": ctx.impersonating, "live": o.went_live_at is not None}
+            "impersonating": ctx.impersonating, "live": o.went_live_at is not None,
+            "gym_code": o.gym_code, "logo_url": (o.branding or {}).get("logo_url"),
+            "branch_name": branch.name if branch else None, "branch_code": branch.code if branch else None,
+            "staff_id": staff_display_id(o.gym_code, ou.staff_code) if ou else None}
 
 
 @router.get("/settings")
 def get_settings_(ctx: TenantContext = Depends(require("branches.read"))):
     o = ctx.org
     return {"name": o.name, "email": o.email, "phone": o.phone, "gstin": o.gstin, "tax_percent": o.tax_percent,
-            "branding": o.branding or {}, "type": o.type.value}
+            "branding": o.branding or {}, "type": o.type.value, "gym_code": o.gym_code}
 
 
 @router.patch("/settings")
@@ -139,10 +147,20 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
         data["phone"] = normalize_phone(data["phone"])
     if data.get("email"):
         data["email"] = data["email"].strip().lower()
+    if "gym_code" in data:
+        code = data.pop("gym_code")
+        if code is not None:
+            if ctx.role != StaffRole.owner:
+                raise forbidden("Only the gym owner can change the gym code")
+            code = ensure_code_free(ctx.db, code, ctx.org_id)
+            if code != ctx.org.gym_code:
+                audit(ctx.db, "org.gym_code_change", user_id=ctx.user.id, org_id=ctx.org_id, entity="organization",
+                      entity_id=ctx.org_id, old=ctx.org.gym_code, new=code)
+                ctx.org.gym_code = code
     for k, v in data.items():
         setattr(ctx.org, k, v)
     ctx.db.commit()
-    return {"ok": True}
+    return {"ok": True, "gym_code": ctx.org.gym_code}
 
 
 @router.get("/notifications")

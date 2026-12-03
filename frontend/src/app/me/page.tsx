@@ -9,7 +9,7 @@ import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/compo
 import { toast } from "@/components/toast";
 import { api, auth, fmtDate, inr } from "@/lib/api";
 
-type Gym = { member_id: number; member_code: string; gym: string; home_branch: { name: string; area: string; code: string };
+type Gym = { member_id: number; member_code: string; member_display_id?: string; gym_code?: string; gym: string; home_branch: { name: string; area: string; code: string };
   pay_online?: boolean;
   subscription: { id: number; plan_name: string; end_date: string; days_left: number; amount_due: number; status: string } | null;
   payments: { invoice_no: string; amount: number; paid_at: string }[]; recent_visits: string[] };
@@ -48,7 +48,7 @@ export default function MemberHome() {
               <div className="text-xl font-bold">{g.gym}</div>
               <div className="mt-4 flex items-end justify-between">
                 <div>
-                  <div className="text-xs opacity-70">Member ID</div><div className="font-mono">{g.member_code}</div>
+                  <div className="text-xs opacity-70">Member ID</div><div className="font-mono text-lg font-bold tracking-wider">{g.member_display_id ?? g.member_code}</div>
                 </div>
                 {s ? <Badge tone={s.days_left < 0 ? "red" : s.days_left <= 7 ? "amber" : "green"}>{s.status === "frozen" ? "Frozen" : s.days_left < 0 ? "Expired" : `${s.days_left} days left`}</Badge> : <Badge>No plan</Badge>}
               </div>

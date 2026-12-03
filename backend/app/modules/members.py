@@ -5,6 +5,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 
 from app.core.audit import audit
+from app.core.codes import member_display_id, strip_gym_prefix
 from app.core.deps import TenantContext, require
 from app.core.entitlements import check_limit
 from app.core.sequences import next_seq
@@ -62,8 +63,8 @@ def sub_out(s: MemberSubscription | None) -> dict | None:
             "days_left": (s.end_date - date.today()).days, "branch_id": s.branch_id}
 
 
-def member_out(m: Member, sub: MemberSubscription | None = None) -> dict:
-    return {"id": m.id, "member_code": m.member_code, "full_name": m.full_name, "phone": m.phone, "email": m.email,
+def member_out(m: Member, sub: MemberSubscription | None = None, gym_code: str | None = None) -> dict:
+    return {"id": m.id, "member_code": m.member_code, "display_id": member_display_id(gym_code, m.member_code), "full_name": m.full_name, "phone": m.phone, "email": m.email,
             "gender": m.gender, "dob": m.dob, "joined_on": m.joined_on, "home_branch_id": m.home_branch_id,
             "status": m.status.value, "all_branch_access": m.all_branch_access, "notes": m.notes,
             "emergency_contact": m.emergency_contact, "has_app_login": m.user_id is not None,
@@ -81,6 +82,7 @@ def list_members(
     if branch_id:
         stmt = stmt.where(Member.home_branch_id == branch_id)
     if q:
+        q = strip_gym_prefix(q.strip(), ctx.org.gym_code)  # "POWERFIT-M00012" finds M00012
         like = f"%{q.lower()}%"
         stmt = stmt.where(or_(func.lower(Member.full_name).like(like), Member.phone.like(like),
                               func.lower(Member.member_code).like(like)))
@@ -110,7 +112,7 @@ def list_members(
                 MemberSubscription.status.in_([SubscriptionStatus.active, SubscriptionStatus.frozen]),
                 MemberSubscription.start_date <= date.today()).order_by(MemberSubscription.end_date)):
             subs[s.member_id] = s
-    return {"total": total, "page": page, "size": size, "items": [member_out(m, subs.get(m.id)) for m in members]}
+    return {"total": total, "page": page, "size": size, "items": [member_out(m, subs.get(m.id), ctx.org.gym_code) for m in members]}
 
 
 @router.post("/members", status_code=201)
@@ -135,7 +137,7 @@ def create_member(body: MemberIn, ctx: TenantContext = Depends(require("members.
     ctx.db.flush()
     audit(ctx.db, "member.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="member", entity_id=m.id)
     ctx.db.commit()
-    return member_out(m)
+    return member_out(m, gym_code=ctx.org.gym_code)
 
 
 @router.get("/members/{member_id}")
@@ -148,7 +150,7 @@ def get_member(member_id: int, ctx: TenantContext = Depends(require("members.rea
     att = db.scalars(select(Attendance).where(Attendance.member_id == m.id)
                      .order_by(Attendance.check_in_at.desc()).limit(30))
     return {
-        **member_out(m, current_subscription(db, m.id)),
+        **member_out(m, current_subscription(db, m.id), ctx.org.gym_code),
         "subscriptions": [sub_out(s) for s in subs],
         "payments": [{"id": p.id, "invoice_no": p.invoice_no, "amount": p.amount, "method": p.method.value,
                       "paid_at": p.paid_at, "status": p.status, "refunded_amount": p.refunded_amount}
@@ -166,4 +168,4 @@ def update_member(member_id: int, body: MemberPatch, ctx: TenantContext = Depend
     for k, v in data.items():
         setattr(m, k, v)
     ctx.db.commit()
-    return member_out(m, current_subscription(ctx.db, m.id))
+    return member_out(m, current_subscription(ctx.db, m.id), ctx.org.gym_code)

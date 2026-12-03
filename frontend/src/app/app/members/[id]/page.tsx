@@ -30,7 +30,7 @@ export default function MemberDetail() {
 
   return (
     <>
-      <PageHeader title={x.full_name} subtitle={`${x.member_code} • ${x.phone}${x.email ? " • " + x.email : ""}`}
+      <PageHeader title={x.full_name} subtitle={`${x.display_id ?? x.member_code} • ${x.phone}${x.email ? " • " + x.email : ""}`}
         action={<div className="flex flex-wrap gap-2">
           {has("whatsapp_click_to_chat") && (
             <Button variant="secondary" onClick={() => act.run(async () => { const r = await api(`/members/${x.id}/whatsapp`); window.open(r.whatsapp_url, "_blank", "noopener"); })}>

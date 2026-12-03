@@ -19,7 +19,13 @@ export const auth = {
   },
   setOrg(id: number | string) { store()?.setItem(KEY.org, String(id)); },
   clear() { Object.values(KEY).forEach((k) => store()?.removeItem(k)); },
+  /** Last gym code used on this device, so staff don't retype it. Kept on log out (it isn't a secret). */
+  get gymCode() { return store()?.getItem("gymos.gym") ?? ""; },
+  setGymCode(code: string) { if (code) store()?.setItem("gymos.gym", code); else store()?.removeItem("gymos.gym"); },
 };
+
+/** Gym codes are letters and digits only, upper case: "power-fit" -> "POWERFIT". */
+export const normalizeGymCode = (s: string) => s.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 12);
 
 export class ApiError extends Error {
   constructor(public status: number, public detail: unknown) {

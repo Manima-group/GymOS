@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.codes import member_display_id
 from app.core.db import get_db, utcnow
 from app.core.deps import TenantContext, get_current_user, require
 from app.core.entitlements import enabled_features, org_is_operational
@@ -189,6 +190,7 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
                             .order_by(Attendance.check_in_at.desc()).limit(30))
         out.append({
             "member_id": m.id, "member_code": m.member_code, "gym": org.name, "org_id": org.id,
+            "gym_code": org.gym_code, "member_display_id": member_display_id(org.gym_code, m.member_code),
             "home_branch": {"name": branch.name, "area": branch.area, "code": branch.code},
             "subscription": sub_out(sub),
             # member app shows "Pay now" only when the gym has online payments switched on and Razorpay connected

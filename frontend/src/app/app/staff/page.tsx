@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { ROLE_LABEL, useSession } from "@/lib/session";
 import { toast } from "@/components/toast";
 
-type S = { id: number; full_name: string; phone: string; email: string | null; role: string; branch_id: number | null; is_active: boolean };
+type S = { id: number; staff_id?: string | null; full_name: string; phone: string; email: string | null; role: string; branch_id: number | null; is_active: boolean };
 
 export default function Staff() {
   const { org } = useSession();
@@ -21,14 +21,16 @@ export default function Staff() {
 
   return (
     <>
-      <PageHeader title="Staff" subtitle="Each role sees only what it needs"
+      <PageHeader title="Staff" subtitle={`Each role sees only what it needs. Staff log in with gym code ${org?.gym_code ?? ""}.`}
         action={isOwner && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add staff</Button>} />
       <Card>
         {list.loading && !list.data ? <Spinner /> : list.data?.length ? (
-          <Table head={["Name", "Login", "Role", "Branch", ""]}>
+          <Table head={["Name", "Staff ID", "Login", "Role", "Branch", ""]}>
             {list.data.map((s: S) => (
               <tr key={s.id}>
-                <Td className="font-medium">{s.full_name}</Td><Td>{s.email ?? s.phone}</Td>
+                <Td className="font-medium">{s.full_name}</Td>
+                <Td><span className="font-mono text-xs font-semibold text-slate-600">{s.staff_id ?? "—"}</span></Td>
+                <Td>{s.email ?? s.phone}</Td>
                 <Td><Badge tone={s.role === "owner" ? "orange" : "slate"}>{ROLE_LABEL[s.role]}</Badge></Td>
                 <Td>{bname(s.branch_id)}</Td>
                 <Td>{isOwner && s.role !== "owner" && (

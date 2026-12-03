@@ -47,13 +47,15 @@ class User(Base, TimestampMixin):
 class OrgUser(Base, TimestampMixin):
     """Staff membership of a user in an organization. branch_id NULL = all branches."""
     __tablename__ = "org_users"
-    __table_args__ = (UniqueConstraint("org_id", "user_id", name="uq_org_user"),)
+    __table_args__ = (UniqueConstraint("org_id", "user_id", name="uq_org_user"),
+                      UniqueConstraint("org_id", "staff_code", name="uq_org_user_staff_code"))
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     branch_id: Mapped[int | None] = mapped_column(ForeignKey("branches.id", ondelete="SET NULL"))
     role: Mapped[StaffRole] = mapped_column(Enum(StaffRole, name="staff_role"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    staff_code: Mapped[str | None] = mapped_column(String(12))  # S0001, shown as POWERFIT-S0001 on the staff card
 
     user: Mapped[User] = relationship(back_populates="org_roles", lazy="joined")
 

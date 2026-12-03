@@ -59,6 +59,8 @@ class Organization(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(160))
     slug: Mapped[str] = mapped_column(String(80), unique=True, index=True)
+    # Short public code staff type at login (POWERFIT) and printed on member/staff IDs. Identification only.
+    gym_code: Mapped[str] = mapped_column(String(12), unique=True, index=True)
     type: Mapped[OrgType] = mapped_column(Enum(OrgType, name="org_type"), default=OrgType.single)
     plan_id: Mapped[int] = mapped_column(ForeignKey("plans.id"))
     billing_cycle: Mapped[str] = mapped_column(String(10), default="monthly")  # monthly | yearly
@@ -77,6 +79,7 @@ class Organization(Base, TimestampMixin):
     message_credits: Mapped[int] = mapped_column(Integer, default=0)
     invoice_seq: Mapped[int] = mapped_column(Integer, default=0)
     member_seq: Mapped[int] = mapped_column(Integer, default=0)
+    staff_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Setup wizard: owner confirmations (profile, receipts, qr_poster, staff_skipped) and go-live time.
     # A gym can't add members, sell memberships or take check-ins until went_live_at is set.
     setup_state: Mapped[dict] = mapped_column(JSON, default=dict)

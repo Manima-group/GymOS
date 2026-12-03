@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.codes import member_display_id
 from app.core.audit import audit
 from app.core.db import utcnow
 from app.core.deps import TenantContext, require
@@ -324,7 +325,7 @@ def receipt(payment_id: int, ctx: TenantContext = Depends(require("payments.read
 table{{width:100%;border-collapse:collapse}}td{{padding:8px;border-bottom:1px solid #e2e8f0}}
 td:last-child{{text-align:right}}.muted{{color:#64748b}}.void{{color:#dc2626;font-weight:700;font-size:20px}}@media print{{button{{display:none}}}}</style></head><body>
 <h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gst}
-<h3>Receipt {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} ({e(m.member_code)})
+<h3>Receipt {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} (ID {e(member_display_id(org.gym_code, m.member_code))})
 <br>Phone: {e(m.phone)}</p><table>{rows}<tr><td><b>Total paid ({e(p.method.value.upper())})</b></td>
 <td><b>₹{p.amount}</b></td></tr></table>{tax}{upi}
 <p class="muted">Powered by Gym-OS</p><button onclick="window.print()">Print / Save PDF</button></body></html>"""

@@ -9,7 +9,7 @@ import { AddMember, SubBadge, type Sub } from "@/components/members";
 import { api, fmtDate, openAuthed } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-type Member = { id: number; member_code: string; full_name: string; phone: string; subscription: Sub | null; home_branch_id: number };
+type Member = { id: number; member_code: string; display_id?: string; full_name: string; phone: string; subscription: Sub | null; home_branch_id: number };
 
 const FILTERS = [["", "All"], ["active", "Active"], ["expiring", "Expiring soon"], ["expired", "Expired"], ["none", "No plan"]];
 
@@ -53,7 +53,7 @@ export default function Members() {
             <Table head={["Member", "Phone", "Plan", "Ends", "Status"]}>
               {list.data.items.map((m: Member) => (
                 <tr key={m.id} className="cursor-pointer" onClick={() => router.push(`/app/members/${m.id}`)}>
-                  <Td><div className="font-medium">{m.full_name}</div><div className="text-xs text-slate-500">{m.member_code}</div></Td>
+                  <Td><div className="font-medium">{m.full_name}</div><div className="font-mono text-xs text-slate-500">{m.display_id ?? m.member_code}</div></Td>
                   <Td>{m.phone}</Td>
                   <Td>{m.subscription?.plan_name ?? "—"}</Td>
                   <Td>{fmtDate(m.subscription?.end_date)}</Td>

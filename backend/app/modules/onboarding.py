@@ -1,11 +1,12 @@
 """Public endpoints: plan catalogue, gym self-signup (free trial), branch QR landing, enquiry form."""
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.codes import ensure_code_free, gym_code_problem, next_staff_code, find_org_by_code, normalize_gym_code, suggest_gym_code
 from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.entitlements import enabled_features, org_is_operational
@@ -29,6 +30,7 @@ class SignupIn(BaseModel):
     branch_name: str | None = None
     area: str = Field(min_length=2, max_length=120)
     address: str = ""
+    gym_code: str | None = Field(None, max_length=20, description="optional; suggested from the gym name if blank")
 
 
 class EnquiryIn(BaseModel):
@@ -66,8 +68,10 @@ def create_organization(db: Session, body: SignupIn, *, status_: OrgStatus = Org
     while db.scalar(select(Organization.id).where(Organization.slug == slug)):
         i += 1
         slug = f"{base}-{i}"
+    gym_code = ensure_code_free(db, body.gym_code) if (body.gym_code or "").strip() else \
+        suggest_gym_code(db, body.gym_name)
     org = Organization(
-        name=body.gym_name, slug=slug, type=body.org_type, plan_id=plan.id, status=status_,
+        name=body.gym_name, slug=slug, gym_code=gym_code, type=body.org_type, plan_id=plan.id, status=status_,
         email=email, phone=phone, trial_ends_at=date.today() + timedelta(days=get_settings().trial_days),
         message_credits=plan.limits.get("monthly_message_credits", 0),
     )
@@ -76,7 +80,7 @@ def create_organization(db: Session, body: SignupIn, *, status_: OrgStatus = Org
     owner = User(full_name=body.owner_name, email=email, phone=phone, password_hash=hash_password(body.password))
     db.add(owner)
     db.flush()
-    db.add(OrgUser(org_id=org.id, user_id=owner.id, role=StaffRole.owner))
+    db.add(OrgUser(org_id=org.id, user_id=owner.id, role=StaffRole.owner, staff_code=next_staff_code(db, org.id)))
     create_branch(db, org, body.branch_name or body.gym_name, body.area, body.address, phone)
     db.flush()
     return org, owner
@@ -89,11 +93,35 @@ def list_plans(db: Session = Depends(get_db)):
              "limits": p.limits, "features": sorted(f.feature_key for f in p.features)} for p in plans]
 
 
+@router.get("/gym-code/suggest", dependencies=[limit_ip("gym_code_check", 60, 600)])
+def gym_code_suggest(name: str = Query(min_length=2, max_length=160), code: str | None = Query(None, max_length=20),
+                     db: Session = Depends(get_db)):
+    """Signup helper: suggest a free gym code for a name, or check one the owner typed."""
+    if code:
+        norm = normalize_gym_code(code)
+        problem = gym_code_problem(norm)
+        if not problem and db.scalar(select(Organization.id).where(Organization.gym_code == norm)):
+            problem = f"{norm} is already used by another gym."
+        return {"code": norm, "available": problem is None, "message": problem}
+    return {"code": suggest_gym_code(db, name), "available": True, "message": None}
+
+
+@router.get("/gym/{code}", dependencies=[limit_ip("gym_lookup", 60, 600)])
+def gym_by_code(code: str, db: Session = Depends(get_db)):
+    """Staff login page branding: the gym's name and logo for a gym code. Identification only, never access."""
+    org = find_org_by_code(db, code[:20])
+    if not org or org.status == OrgStatus.cancelled:
+        raise not_found("Gym")
+    branding = org.branding or {}
+    return {"gym_code": org.gym_code, "name": org.name, "logo_url": branding.get("logo_url"),
+            "primary_color": branding.get("primary_color")}
+
+
 @router.post("/signup", status_code=201, dependencies=[limit_ip("signup", 5, 3600)])
 def signup(body: SignupIn, db: Session = Depends(get_db)):
     org, owner = create_organization(db, body)
     db.commit()
-    return {"org_id": org.id, "slug": org.slug, "trial_ends_at": org.trial_ends_at, "owner_user_id": owner.id}
+    return {"org_id": org.id, "slug": org.slug, "gym_code": org.gym_code, "trial_ends_at": org.trial_ends_at, "owner_user_id": owner.id}
 
 
 def _active_branch(db: Session, code: str) -> tuple[Branch, Organization]:

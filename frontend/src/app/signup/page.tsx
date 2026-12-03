@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthLayout } from "@/components/auth-layout";
 import { AffixInput, Button, ChoiceCards, ErrorBox, Field, Input, cx, useSubmit } from "@/components/ui";
-import { api, auth } from "@/lib/api";
+import { api, auth, normalizeGymCode } from "@/lib/api";
 
 const STEPS = ["Your gym", "Location", "Your account"];
 const PLANS = [
@@ -20,7 +20,21 @@ export default function Signup() {
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(1);
   const [f, setF] = useState({ gym_name: "", owner_name: "", email: "", phone: "", password: "", area: "", address: "",
-    org_type: "single", plan_code: "basic" });
+    org_type: "single", plan_code: "basic", gym_code: "" });
+  // gym code: suggested from the name until the owner types their own
+  const [codeTouched, setCodeTouched] = useState(false);
+  const [codeCheck, setCodeCheck] = useState<{ available: boolean; message: string | null } | null>(null);
+  useEffect(() => {
+    if (f.gym_name.trim().length < 2) return;
+    const t = setTimeout(() => {
+      api("/public/gym-code/suggest", { org: false, params: { name: f.gym_name, code: codeTouched ? f.gym_code : undefined } })
+        .then((c: { code: string; available: boolean; message: string | null }) => {
+          if (!codeTouched) setF((s) => ({ ...s, gym_code: c.code }));
+          setCodeCheck(c);
+        }).catch(() => setCodeCheck(null));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [f.gym_name, f.gym_code, codeTouched]);
   const { busy, error, run } = useSubmit();
   useEffect(() => {
     const p = new URLSearchParams(window.location.search).get("plan");
@@ -31,11 +45,13 @@ export default function Signup() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (step === 0 && codeCheck && !codeCheck.available) return;
     if (step < STEPS.length - 1) { go(step + 1); return; }
     run(async () => {
       const r = await api("/public/signup", { body: f, org: false });
       auth.set(await api("/auth/login", { body: { login: f.email, password: f.password }, org: false }));
       auth.setOrg(r.org_id);
+      auth.setGymCode(r.gym_code);
       router.push("/app/setup");
     });
   };
@@ -64,6 +80,12 @@ export default function Signup() {
                     <p className="mt-1 text-[15px] text-slate-500">14 days free. No card needed.</p>
                   </div>
                   <Field label="What's your gym called?"><Input value={f.gym_name} onChange={set("gym_name")} required minLength={2} autoFocus placeholder="PowerFit Gym" /></Field>
+                  <Field label="Gym code" hint={codeCheck && !codeCheck.available ? undefined : "Your staff type this to log in. It also starts member IDs, like " + (f.gym_code || "POWERFIT") + "-M00001."}>
+                    <Input value={f.gym_code} onChange={(e) => { setCodeTouched(true); setF({ ...f, gym_code: normalizeGymCode(e.target.value) }); }}
+                      minLength={4} maxLength={12} placeholder="POWERFIT" spellCheck={false} aria-invalid={codeCheck ? !codeCheck.available : undefined}
+                      className="font-mono uppercase tracking-[0.14em]" />
+                    {codeCheck && !codeCheck.available && <span className="block text-xs font-medium text-red-600">{codeCheck.message}</span>}
+                  </Field>
                   <div className="space-y-2">
                     <span className="text-sm font-semibold text-slate-700">How many locations?</span>
                     <ChoiceCards value={f.org_type} onChange={(v) => setF({ ...f, org_type: v, plan_code: v === "multi" && f.plan_code === "basic" ? "plus" : f.plan_code })}

@@ -9,10 +9,18 @@ export type StaffOrg = {
   impersonating?: boolean;
   /** false until the owner finishes the setup wizard and presses "Start your gym". */
   live?: boolean;
+  /** Short public gym code (POWERFIT): typed at staff login, printed on member and staff IDs. Identification only. */
+  gym_code?: string;
+  logo_url?: string | null;
+  branch_name?: string | null;
+  branch_code?: string | null;
+  /** e.g. POWERFIT-S0003; null for Manima support access. */
+  staff_id?: string | null;
 };
 export type Me = {
   id: number; full_name: string; email: string | null; phone: string | null; is_platform_admin: boolean;
-  staff_of: StaffOrg[]; member_of: { member_id: number; org_id: number; org_name: string }[];
+  staff_of: StaffOrg[];
+  member_of: { member_id: number; org_id: number; org_name: string; gym_code?: string; member_code?: string; member_display_id?: string }[];
   two_factor_enabled?: boolean;
 };
 
@@ -105,3 +113,14 @@ export function useSession() {
 export const ROLE_LABEL: Record<string, string> = {
   owner: "Owner", manager: "Branch manager", front_desk: "Front desk", trainer: "Trainer", accountant: "Accountant",
 };
+
+/** Full member ID as printed on cards and receipts: POWERFIT-M00012. */
+export function memberId(org: { gym_code?: string } | null | undefined, code: string | null | undefined): string {
+  if (!code) return "";
+  return org?.gym_code ? `${org.gym_code}-${code}` : code;
+}
+
+export function useMemberId() {
+  const { org } = useSession();
+  return (code: string | null | undefined) => memberId(org, code);
+}

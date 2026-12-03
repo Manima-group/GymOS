@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { useState } from "react";
 import { Input, useLoad } from "./ui";
 import { api } from "@/lib/api";
+import { useMemberId } from "@/lib/session";
 
 export type PickedMember = { id: number; full_name: string; member_code: string; phone: string };
 
@@ -11,11 +12,12 @@ export function MemberPicker({ value, onChange, placeholder = "Search name, phon
   value: PickedMember | null; onChange: (m: PickedMember | null) => void; placeholder?: string;
 }) {
   const [q, setQ] = useState("");
+  const fullId = useMemberId();
   const found = useLoad(() => (q.length >= 2 ? api("/members", { params: { q, size: 6 } }) : Promise.resolve(null)), [q]);
   if (value) return (
     <div className="flex h-11 items-center gap-3 rounded-xl bg-brand-50 px-3.5 ring-1 ring-brand-200">
       <span className="grid h-7 w-7 place-items-center rounded-full bg-white text-xs font-bold text-brand-700">{value.full_name[0]}</span>
-      <span className="flex-1 truncate text-sm font-semibold">{value.full_name} <span className="font-normal text-slate-500">{value.member_code}</span></span>
+      <span className="flex-1 truncate text-sm font-semibold">{value.full_name} <span className="font-mono font-normal text-slate-500">{fullId(value.member_code)}</span></span>
       <button type="button" aria-label="Clear" onClick={() => onChange(null)} className="text-slate-400 hover:text-slate-700"><X className="h-4 w-4" /></button>
     </div>
   );
@@ -28,7 +30,7 @@ export function MemberPicker({ value, onChange, placeholder = "Search name, phon
           {found.data.items.map((m: PickedMember) => (
             <li key={m.id}>
               <button type="button" onClick={() => { onChange(m); setQ(""); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-slate-50">
-                <span className="flex-1 font-medium">{m.full_name}</span><span className="text-xs text-slate-500">{m.member_code} • {m.phone}</span>
+                <span className="flex-1 font-medium">{m.full_name}</span><span className="text-xs text-slate-500"><span className="font-mono">{fullId(m.member_code)}</span> • {m.phone}</span>
               </button>
             </li>
           ))}
