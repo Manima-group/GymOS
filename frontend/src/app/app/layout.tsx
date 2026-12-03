@@ -1,6 +1,6 @@
 "use client";
 import {
-  BarChart3, Building2, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, UserPlus, Users, UsersRound,
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, UserPlus, Users, UsersRound,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -14,8 +14,12 @@ const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: LayoutDashboard, roles: ["owner", "manager", "accountant"], group: "Daily work", needsLive: true },
   { href: "/app/attendance", label: "Check-ins", icon: CalendarCheck, feature: "attendance_qr", group: "Daily work", needsLive: true, hint: "Who came to the gym today" },
   { href: "/app/members", label: "Members", icon: Users, feature: "members", group: "Daily work", needsLive: true, hint: "Add, renew and find members" },
+  { href: "/app/trainers", label: "Personal training", icon: Dumbbell, feature: "trainers", optional: true, roles: ["owner", "manager", "front_desk", "trainer"], group: "Daily work", needsLive: true, hint: "PT clients and sessions" },
+  { href: "/app/classes", label: "Classes", icon: CalendarDays, feature: "classes", optional: true, group: "Daily work", needsLive: true, hint: "Group classes and bookings" },
+  { href: "/app/workouts", label: "Workout & diet", icon: Apple, feature: "workouts", optional: true, roles: ["owner", "manager", "trainer"], group: "Daily work", needsLive: true, hint: "Plans for members" },
   { href: "/app/reports", label: "Renewals due", icon: BarChart3, roles: ["owner", "manager", "front_desk"], group: "Daily work", needsLive: true, hint: "Memberships ending soon" },
   { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
+  { href: "/app/shop", label: "Shop", icon: ShoppingBag, feature: "pos", optional: true, roles: ["owner", "manager", "front_desk", "accountant"], group: "Money", needsLive: true, hint: "Sell supplements and merchandise" },
   { href: "/app/expenses", label: "Expenses & profit", icon: PiggyBank, feature: "expenses", optional: true, roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
   { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], group: "Grow", needsLive: true, hint: "People interested in joining" },
   { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"], group: "Your gym" },

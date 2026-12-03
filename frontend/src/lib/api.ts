@@ -120,5 +120,9 @@ export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
   { key: "cash_summary", name: "Daily cash summary", what: "End-of-day money collected by each staff member and payment method." },
   { key: "expenses", name: "Expenses & profit", what: "Record rent, salaries and bills, and see monthly profit." },
   { key: "reports_advanced", name: "Advanced reports", what: "Revenue trends, renewal rate, sales by plan and attendance reports." },
+  { key: "trainers", name: "Personal training", what: "Sell PT packages, assign a trainer and tick off each session. Trainers get their own client list." },
+  { key: "classes", name: "Group classes", what: "Weekly class schedule (Zumba, Yoga, HIIT). Members book a seat from their phone, with a waitlist." },
+  { key: "workouts", name: "Workout & diet plans", what: "Ready-made and custom plans you give to members, plus body measurements and progress." },
+  { key: "pos", name: "Shop", what: "Sell supplements, drinks and merchandise at the desk, with stock counts and daily sales." },
   { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
 ];
