@@ -19,12 +19,12 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark" | "soft";
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; size?: "sm" | "md" | "lg" };
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-glow hover:from-brand-400 hover:to-brand-600 ring-1 ring-inset ring-white/10",
-  secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-200 shadow-soft hover:bg-slate-50 hover:ring-slate-300",
-  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+  primary: "bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-glow hover:from-brand-600 hover:to-brand-700 hover:-translate-y-px ring-1 ring-inset ring-white/10",
+  secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-200 shadow-soft hover:bg-brand-50 hover:text-brand-700 hover:ring-brand-300",
+  ghost: "text-slate-600 hover:bg-brand-50 hover:text-brand-700",
   danger: "bg-red-600 text-white shadow-sm hover:bg-red-700",
-  dark: "bg-ink text-white shadow-lift hover:bg-ink-3",
-  soft: "bg-brand-50 text-brand-700 hover:bg-brand-100",
+  dark: "bg-ink text-white shadow-lift hover:bg-ink-3 hover:shadow-glow",
+  soft: "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100 hover:bg-brand-100 hover:ring-brand-200",
 };
 const SIZE = { sm: "h-9 px-3 text-sm gap-1.5 rounded-lg", md: "h-11 px-4 text-sm gap-2 rounded-xl", lg: "h-13 px-6 text-base gap-2.5 rounded-2xl" };
 
@@ -263,10 +263,10 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
   return (
     <div className="-mx-5 overflow-x-auto sm:-mx-6">
       <table className="w-full text-sm">
-        <thead><tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <thead><tr className="border-b border-slate-100 text-left text-[12px] font-semibold uppercase tracking-wider text-slate-500">
           {head.map((h, i) => <th key={h + i} className="px-5 py-3 sm:px-6">{h}</th>)}
         </tr></thead>
-        <tbody className="divide-y divide-slate-100 [&>tr]:transition-colors [&>tr:hover]:bg-slate-50/80">{children}</tbody>
+        <tbody className="divide-y divide-slate-100 [&>tr]:transition-colors [&>tr:hover]:bg-brand-50/50">{children}</tbody>
       </table>
     </div>
   );

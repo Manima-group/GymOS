@@ -88,7 +88,7 @@ export function SummaryTab({ x, setTab, openPayment }: Ctx) {
             {STATUS_ORDER.slice(0, 4).map((s, i) => (
               <div key={s}>
                 <div className={cx("h-1.5 rounded-full transition", i === idx ? ({ trial: "bg-sky-500", active: "bg-emerald-500", past_due: "bg-amber-500", suspended: "bg-rose-500" } as Record<string, string>)[s] : i < idx ? "bg-slate-300" : "bg-slate-100")} />
-                <div className={cx("mt-1.5 text-[11px] font-semibold", i === idx ? "text-slate-900" : "text-slate-400")}>{STATUS[s].label}</div>
+                <div className={cx("mt-1.5 text-xs font-semibold", i === idx ? "text-slate-900" : "text-slate-400")}>{STATUS[s].label}</div>
               </div>
             ))}
           </div>
