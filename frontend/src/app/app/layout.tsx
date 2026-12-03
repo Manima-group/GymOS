@@ -32,10 +32,10 @@ function OrgSwitcher() {
   const { me, org, switchOrg } = useSession();
   if (!org) return null;
   return (
-    <div className="space-y-2 rounded-2xl bg-white/10 p-3 ring-1 ring-white/10">
+    <div className="space-y-2 rounded-2xl bg-white/[0.05] p-3 ring-1 ring-white/[0.08]">
       {me && me.staff_of.length > 1 && (
         <Select aria-label="Switch gym" value={org.org_id} onChange={(e) => { switchOrg(Number(e.target.value)); location.href = "/app"; }}
-          className="h-9 bg-white/15 text-white ring-white/20">
+          className="h-9 bg-white/10 text-white ring-white/10">
           {me.staff_of.map((o) => <option key={o.org_id} value={o.org_id} className="text-slate-900">{o.name}</option>)}
         </Select>
       )}
@@ -44,7 +44,7 @@ function OrgSwitcher() {
         <Badge tone="orange">{statusLabel(org.plan)} plan</Badge>
         {org.status !== "active" && <Badge tone={statusTone(org.status)}>{statusLabel(org.status)}</Badge>}
       </div>
-      <div className="text-xs text-blue-100/80">You are: {ROLE_LABEL[org.role]}</div>
+      <div className="text-xs text-slate-400">You are: {ROLE_LABEL[org.role]}</div>
     </div>
   );
 }

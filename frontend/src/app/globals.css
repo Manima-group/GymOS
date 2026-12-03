@@ -54,11 +54,12 @@ h1, h2, h3, .font-display {
 
 ::selection { @apply bg-brand-200 text-brand-800; }
 
-/* Staff/admin sidebar: deep royal blue with a soft light glow at the top. */
+/* Staff/admin sidebar: deep midnight navy with a faint blue glow at the top. */
 .sidebar-blue {
   background:
-    radial-gradient(120% 60% at 0% 0%, rgb(96 165 250 / 0.35), transparent 60%),
-    linear-gradient(180deg, #1d4ed8 0%, #1e40af 45%, #172f7a 100%);
+    radial-gradient(110% 45% at 0% 0%, rgb(59 130 246 / 0.16), transparent 65%),
+    linear-gradient(180deg, #0f1b33 0%, #0c1529 55%, #0a1122 100%);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06);
 }
 
 /* Soft dotted backdrop used on auth pages and the setup wizard. */
