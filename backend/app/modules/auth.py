@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.codes import find_org_by_code, member_display_id, staff_display_id
 from app.core.config import get_settings
 from app.core.db import get_db, utcnow
 from app.core.entitlements import enabled_features
@@ -17,7 +18,7 @@ from app.core.security import (
     hash_password, session_claims, token_is_stale, verify_password,
 )
 from app.core import totp
-from app.models import AuditLog, Member, Organization, OtpCode, PasswordReset, User
+from app.models import AuditLog, Branch, Member, Organization, OrgUser, OtpCode, PasswordReset, User
 from app.modules.notify import send_otp, send_now
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -27,12 +28,17 @@ LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW = 10, 900  # 10 wrong passwords per account 
 class LoginIn(BaseModel):
     login: str = Field(min_length=3, max_length=160, description="email or phone")
     password: str = Field(min_length=1, max_length=128)
+    gym_code: str | None = Field(None, max_length=20, description="staff login: the gym to open (e.g. POWERFIT)")
 
 
 class TokenOut(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    # set when the user logged in with a gym code: the gym (and branch) the app should open.
+    # A UI hint only; every request is still checked against the user's staff membership.
+    org_id: int | None = None
+    branch_id: int | None = None
 
 
 class RefreshIn(BaseModel):
@@ -107,11 +113,27 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             {"code": "rate_limited", "message": "Too many failed attempts for this account. "
                                                                "Wait 15 minutes or reset your password."})
+    org = None
+    if body.gym_code and body.gym_code.strip():
+        org = find_org_by_code(db, body.gym_code)
+        if not org:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED,
+                                {"code": "gym_code_unknown", "message": "No gym found with this gym code"})
     user = _find_user(db, body.login)
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
         enforce(fail_key, LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW)  # counts failures only
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
-    return sign_in(db, user)
+    if org is None:
+        return sign_in(db, user)
+    ou = db.scalar(select(OrgUser).where(OrgUser.org_id == org.id, OrgUser.user_id == user.id,
+                                         OrgUser.is_active.is_(True)))
+    if not ou:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            {"code": "not_staff_of_gym",
+                             "message": f"This account isn't on the staff of {org.gym_code}. Check the gym code, "
+                                        "or ask the gym owner to add you."})
+    # which gym (and branch) the app should open: a UI hint only, every request is still checked
+    return {**sign_in(db, user), "org_id": org.id, "branch_id": ou.branch_id}
 
 
 @router.post("/refresh", response_model=TokenOut)
@@ -248,16 +270,20 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
         if not ou.is_active:
             continue
         org = db.get(Organization, ou.org_id)
+        branch = db.get(Branch, ou.branch_id) if ou.branch_id else None
         orgs.append({
             "org_id": org.id, "name": org.name, "type": org.type.value, "status": org.status.value,
             "plan": org.plan.code, "role": ou.role.value, "branch_id": ou.branch_id,
-            "features": sorted(enabled_features(db, org)),
+            "features": sorted(enabled_features(db, org)), "gym_code": org.gym_code,
+            "branch_name": branch.name if branch else None,
+            "staff_id": staff_display_id(org.gym_code, ou.staff_code),
         })
-    memberships = [
-        {"member_id": m.id, "org_id": m.org_id, "org_name": db.get(Organization, m.org_id).name,
-         "home_branch_id": m.home_branch_id}
-        for m in db.scalars(select(Member).where(Member.user_id == user.id))
-    ]
+    memberships = []
+    for m in db.scalars(select(Member).where(Member.user_id == user.id)):
+        org = db.get(Organization, m.org_id)
+        memberships.append({"member_id": m.id, "org_id": m.org_id, "org_name": org.name, "gym_code": org.gym_code,
+                            "home_branch_id": m.home_branch_id, "member_code": m.member_code,
+                            "member_display_id": member_display_id(org.gym_code, m.member_code)})
     return {
         "id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone,
         "is_platform_admin": user.is_platform_admin, "staff_of": orgs, "member_of": memberships,

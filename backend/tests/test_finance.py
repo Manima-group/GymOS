@@ -115,7 +115,7 @@ def test_excel_exports(client):
     r = owner.get("/exports/members.xlsx")
     assert r.status_code == 200
     ws = load_workbook(io.BytesIO(r.content)).active
-    assert ws["A1"].value == "Code" and ws["C2"].value == "9100000001" and ws["M2"].value == 1500
+    assert ws["A1"].value == "Member ID" and ws["A2"].value.endswith("-M00001") and ws["C2"].value == "9100000001" and ws["M2"].value == 1500
     r = owner.get("/exports/payments.xlsx")
     ws = load_workbook(io.BytesIO(r.content)).active
     assert ws["G2"].value == 500 and ws["M2"].value == "Ravi Kumar"

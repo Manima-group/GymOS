@@ -1,12 +1,14 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Lock, LogOut, Menu, Rocket, X } from "lucide-react";
+import { ArrowRight, IdCard, Lock, LogOut, Menu, Rocket, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Logo } from "./brand";
+import { StaffIdCard } from "./id-card";
 import { ProgressRing } from "./motion";
-import { cx } from "./ui";
+import { Modal, cx } from "./ui";
+import { ROLE_LABEL } from "@/lib/session";
 import { useSession } from "@/lib/session";
 
 export type NavItem = {
@@ -28,6 +30,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
   const path = usePathname();
   const { me, org, has, logout } = useSession();
   const [open, setOpen] = useState(false);
+  const [idOpen, setIdOpen] = useState(false);
   const visible = nav.filter((n) => (!n.roles || (org && n.roles.includes(org.role))) && !(n.optional && n.feature && !has(n.feature)));
   const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
   const notLive = !!setup && !setup.live;
@@ -79,10 +82,13 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-slate-600 to-slate-800 text-sm font-bold text-white">
             {(me?.full_name ?? "?").slice(0, 1).toUpperCase()}
           </span>
-          <div className="min-w-0 flex-1">
+          <button type="button" onClick={() => { setIdOpen(true); setOpen(false); }} title="Show my staff ID card" className="group min-w-0 flex-1 text-left">
             <div className="truncate text-sm font-semibold text-white">{me?.full_name}</div>
-            <div className="truncate text-xs text-slate-400">{me?.email ?? me?.phone}</div>
-          </div>
+            <div className="flex items-center gap-1 truncate text-xs text-slate-400 group-hover:text-brand-300">
+              <IdCard className="h-3 w-3 shrink-0" />
+              <span className="truncate">{org ? `${ROLE_LABEL[org.role] ?? org.role}${org.gym_code ? ` · ${org.gym_code}` : ""}` : me?.email ?? me?.phone}</span>
+            </div>
+          </button>
           <button onClick={logout} aria-label="Log out" title="Log out" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white">
             <LogOut className="h-4 w-4" />
           </button>
@@ -109,6 +115,12 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
         <span className="flex-1 truncate font-display font-bold">{org?.name ?? "Gym-OS"}</span>
         {notLive && <Link href="/app/setup" className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700"><Rocket className="h-3.5 w-3.5" />Setup {setup?.done}/{setup?.total}</Link>}
       </header>
+      {org && me && (
+        <Modal open={idOpen} onClose={() => setIdOpen(false)} title="My staff ID" subtitle="Show this at the desk or to your gym owner. Log in with your gym code.">
+          <StaffIdCard org={org} name={me.full_name} />
+          <p className="mt-4 text-center text-xs text-slate-500">This card identifies you. What you can open is set by your role and checked on every action.</p>
+        </Modal>
+      )}
       <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-10">
         <motion.div key={path} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
           {children}

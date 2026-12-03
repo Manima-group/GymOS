@@ -1,15 +1,22 @@
 "use client";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, BadgeCheck, Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthLayout } from "@/components/auth-layout";
+import { GymMark } from "@/components/id-card";
 import { Button, ErrorBox, Field, Input, useSubmit } from "@/components/ui";
-import { api, auth } from "@/lib/api";
+import { ApiError, api, auth, normalizeGymCode } from "@/lib/api";
 import type { Me } from "@/lib/session";
+
+type Gym = { gym_code: string; name: string; logo_url: string | null; primary_color: string | null };
 
 export default function Login() {
   const router = useRouter();
+  const [gymCode, setGymCode] = useState("");
+  const [gym, setGym] = useState<Gym | null>(null);
+  const [lookup, setLookup] = useState<"idle" | "busy" | "missing">("idle");
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -17,27 +24,50 @@ export default function Login() {
   const [code, setCode] = useState("");
   const { busy, error, run } = useSubmit();
 
-  const enter = async (tokens: { access_token: string; refresh_token: string }) => {
+  const [pendingOrg, setPendingOrg] = useState<number | null>(null);
+  const enter = async (tokens: { access_token: string; refresh_token: string }, orgId?: number | null) => {
     auth.set(tokens);
+    auth.setGymCode(gymCode);
+    if (orgId) { auth.setOrg(orgId); router.push("/app"); return; }  // logged in with a gym code
     const me = await api<Me>("/auth/me", { org: false });
     if (me.staff_of.length) { auth.setOrg(me.staff_of[0].org_id); router.push("/app"); }
     else if (me.is_platform_admin) router.push("/admin");
     else router.push("/me");
   };
 
+  // ?gym=POWERFIT (from /g/POWERFIT or a printed link), else the code last used on this device
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("gym");
+    setGymCode(normalizeGymCode(fromUrl ?? auth.gymCode));
+  }, []);
+
+  // Show the gym's name and logo as soon as the code matches a gym. This only identifies the gym:
+  // the server still checks that the account is on that gym's staff.
+  useEffect(() => {
+    setGym(null);
+    if (gymCode.length < 4) { setLookup("idle"); return; }
+    setLookup("busy");
+    const t = setTimeout(() => {
+      api<Gym>(`/public/gym/${gymCode}`, { org: false })
+        .then((g) => { setGym(g); setLookup("idle"); })
+        .catch((e) => setLookup(e instanceof ApiError && e.status === 404 ? "missing" : "idle"));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [gymCode]);
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
       auth.clear();
-      const r = await api("/auth/login", { body: { login, password }, org: false });
-      if (r.mfa_required) { setMfaToken(r.mfa_token); setPassword(""); return; }  // two-step login: ask for the app code
-      await enter(r);
+      const r = await api("/auth/login", { body: { login, password, gym_code: gymCode || undefined }, org: false });
+      if (r.mfa_required) { setMfaToken(r.mfa_token); setPendingOrg(r.org_id ?? null); setPassword(""); return; }  // two-step login: ask for the app code
+      await enter(r, r.org_id);
     });
   };
 
   const verify = (e: React.FormEvent) => {
     e.preventDefault();
-    run(async () => { await enter(await api("/auth/2fa/verify", { body: { mfa_token: mfaToken, code }, org: false })); });
+    run(async () => { await enter(await api("/auth/2fa/verify", { body: { mfa_token: mfaToken, code }, org: false }), pendingOrg); });
   };
 
   if (mfaToken) return (
@@ -58,10 +88,37 @@ export default function Login() {
   return (
     <AuthLayout>
       <div className="rounded-[28px] bg-white p-7 shadow-lift ring-1 ring-slate-200/70 sm:p-9">
-        <h1 className="text-2xl font-bold">Welcome back</h1>
-        <p className="mt-1 text-[15px] text-slate-500">Log in to manage your gym.</p>
+        <AnimatePresence mode="wait" initial={false}>
+          {gym ? (
+            <motion.div key={gym.gym_code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}
+              className="flex items-center gap-3.5">
+              <GymMark name={gym.name} logoUrl={gym.logo_url} color={gym.primary_color} className="h-12 w-12 text-lg" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-brand-600"><BadgeCheck className="h-3.5 w-3.5" />Staff login</div>
+                <h1 className="truncate text-2xl font-bold">{gym.name}</h1>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div key="generic" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
+              <h1 className="text-2xl font-bold">Welcome back</h1>
+              <p className="mt-1 text-[15px] text-slate-500">Log in to manage your gym.</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <form onSubmit={submit} className="mt-7 space-y-5">
-          <Field label="Email or mobile number"><Input value={login} onChange={(e) => setLogin(e.target.value)} required autoComplete="username" autoFocus placeholder="you@gym.in or 98xxxxxxxx" /></Field>
+          <Field label="Gym code" hint={lookup === "missing" ? undefined : "On your staff ID card. Owners find it in Settings. Manima team: leave empty."}>
+            <div className="relative">
+              <Input value={gymCode} onChange={(e) => setGymCode(normalizeGymCode(e.target.value))} placeholder="e.g. POWERFIT"
+                autoComplete="organization" spellCheck={false} aria-invalid={lookup === "missing"}
+                className="pr-10 font-mono uppercase tracking-[0.14em]" />
+              <span className="absolute inset-y-0 right-3 grid place-items-center">
+                {lookup === "busy" ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                  : gym ? <BadgeCheck className="h-4 w-4 text-emerald-500" aria-label="Gym found" /> : null}
+              </span>
+            </div>
+            {lookup === "missing" && <span className="block text-xs font-medium text-red-600">No gym with this code. Check your staff card or ask your gym owner.</span>}
+          </Field>
+          <Field label="Email or mobile number"><Input value={login} onChange={(e) => setLogin(e.target.value)} required autoComplete="username" placeholder="you@gym.in or 98xxxxxxxx" /></Field>
           <Field label="Password">
             <div className="relative">
               <Input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" className="pr-11" />
@@ -72,7 +129,7 @@ export default function Login() {
           </Field>
           <div className="-mt-2 flex justify-end"><Link href="/forgot" className="text-sm font-semibold text-brand-600 hover:text-brand-700">Forgot password?</Link></div>
           <ErrorBox error={error} />
-          <Button className="w-full" size="lg" loading={busy}>Log in <ArrowRight className="h-4 w-4" /></Button>
+          <Button className="w-full" size="lg" loading={busy}>{gym ? `Log in to ${gym.gym_code}` : "Log in"} <ArrowRight className="h-4 w-4" /></Button>
         </form>
       </div>
       <div className="mt-6 grid gap-3 text-center text-sm sm:grid-cols-2">

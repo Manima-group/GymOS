@@ -7,7 +7,7 @@ import { Locked, PageHeader } from "@/components/shell";
 import { toast } from "@/components/toast";
 import { AffixInput, Badge, Button, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, Toggle, cx, useLoad, useSubmit } from "@/components/ui";
 import { api, fmtTime } from "@/lib/api";
-import { useSession } from "@/lib/session";
+import { useMemberId, useSession } from "@/lib/session";
 
 type GymClass = { id: number; series_id: string | null; name: string; description: string; trainer_user_id: number | null; trainer_name: string | null;
   starts_at: string; ends_at: string; duration_minutes: number; capacity: number; booked: number; waitlisted: number; spots_left: number; status: string };
@@ -138,6 +138,7 @@ function ClassDetail({ id, canPlan, onClose, onChange }: { id: number | null; ca
   const [pick, setPick] = useState<PickedMember | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const { busy, error, run } = useSubmit();
+  const fullId = useMemberId();
   const refresh = () => { c.reload(); onChange(); };
   const act = (path: string, body: object, msg: string) => run(async () => { await api(path, { body }); toast.success(msg); refresh(); });
   const d = id ? c.data : null;
@@ -163,7 +164,7 @@ function ClassDetail({ id, canPlan, onClose, onChange }: { id: number | null; ca
                 {active.map((b) => (
                   <motion.li key={b.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-wrap items-center gap-3 px-4 py-3">
                     <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-xs font-bold">{b.member_name[0]}</span>
-                    <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{b.member_name}</div><div className="text-xs text-slate-500">{b.member_code}</div></div>
+                    <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{b.member_name}</div><div className="font-mono text-xs text-slate-500">{fullId(b.member_code)}</div></div>
                     <Badge tone={b.status === "attended" ? "green" : b.status === "no_show" ? "red" : b.status === "waitlisted" ? "amber" : "blue"}>
                       {{ attended: "Came", no_show: "Didn't come", waitlisted: "Waiting", booked: "Booked" }[b.status] ?? b.status}
                     </Badge>

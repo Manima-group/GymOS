@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 
+from app.core.codes import next_staff_code, staff_display_id
 from app.core.audit import audit
 from app.core.config import get_settings
 from app.core.deps import TenantContext, require
@@ -157,17 +158,18 @@ class StaffPatch(BaseModel):
     is_active: bool | None = None
 
 
-def staff_out(ou: OrgUser) -> dict:
+def staff_out(ou: OrgUser, gym_code: str | None = None) -> dict:
     u = ou.user
     return {"id": ou.id, "user_id": u.id, "full_name": u.full_name, "email": u.email, "phone": u.phone,
-            "role": ou.role.value, "branch_id": ou.branch_id, "is_active": ou.is_active}
+            "role": ou.role.value, "branch_id": ou.branch_id, "is_active": ou.is_active,
+            "staff_code": ou.staff_code, "staff_id": staff_display_id(gym_code, ou.staff_code)}
 
 
 @router.get("/staff")
 def list_staff(ctx: TenantContext = Depends(require("staff.read"))):
     rows = ctx.db.scalars(select(OrgUser).where(OrgUser.org_id == ctx.org_id, ctx.branch_filter(OrgUser.branch_id))
                           .order_by(OrgUser.id))
-    return [staff_out(ou) for ou in rows]
+    return [staff_out(ou, ctx.org.gym_code) for ou in rows]
 
 
 @router.post("/staff", status_code=201)
@@ -190,12 +192,13 @@ def add_staff(body: StaffIn, ctx: TenantContext = Depends(require("staff.write")
         ctx.db.flush()
     elif ctx.db.scalar(select(OrgUser.id).where(OrgUser.org_id == ctx.org_id, OrgUser.user_id == user.id)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Already a staff member")
-    ou = OrgUser(org_id=ctx.org_id, user_id=user.id, role=body.role, branch_id=body.branch_id)
+    ou = OrgUser(org_id=ctx.org_id, user_id=user.id, role=body.role, branch_id=body.branch_id,
+                 staff_code=next_staff_code(ctx.db, ctx.org_id))
     ctx.db.add(ou)
     audit(ctx.db, "staff.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="org_user", entity_id=user.id,
           role=body.role.value)
     ctx.db.commit()
-    return staff_out(ou)
+    return staff_out(ou, ctx.org.gym_code)
 
 
 @router.patch("/staff/{staff_id}")
@@ -213,7 +216,7 @@ def edit_staff(staff_id: int, body: StaffPatch, ctx: TenantContext = Depends(req
     audit(ctx.db, "staff.update", user_id=ctx.user.id, org_id=ctx.org_id, entity="org_user", entity_id=ou.id,
           changes={k: str(v) for k, v in data.items()})
     ctx.db.commit()
-    return staff_out(ou)
+    return staff_out(ou, ctx.org.gym_code)
 
 
 @router.post("/staff/{staff_id}/sign-out")

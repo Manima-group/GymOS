@@ -10,7 +10,7 @@ import { toast } from "@/components/toast";
 import {
   AffixInput, Badge, Button, Card, ErrorBox, Field, Input, Spinner, Table, Td, Toggle, cx, statusLabel, useLoad, useSubmit,
 } from "@/components/ui";
-import { EXTRA_FEATURES, api, auth, fmtDate, inr } from "@/lib/api";
+import { EXTRA_FEATURES, api, auth, fmtDate, inr, normalizeGymCode } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 const TABS: { key: string; label: string; icon: ComponentType<{ className?: string }> }[] = [
@@ -40,7 +40,7 @@ export default function Settings() {
           ))}
         </nav>
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="min-w-0 space-y-6">
-          {tab === "gym" && <GymDetails />}
+          {tab === "gym" && <><GymCode /><GymDetails /></>}
           {tab === "payments" && <PaymentsAndMessages />}
           {tab === "features" && <ExtraFeatures />}
           {tab === "plan" && <GymOsPlan />}
@@ -49,6 +49,60 @@ export default function Settings() {
         </motion.div>
       </div>
     </>
+  );
+}
+
+/** The gym code staff type at login (POWERFIT). It also starts every member and staff ID. */
+function GymCode() {
+  const { org, reload } = useSession();
+  const owner = org?.role === "owner" && !org.impersonating;
+  const [editing, setEditing] = useState(false);
+  const [code, setCode] = useState("");
+  const [check, setCheck] = useState<{ available: boolean; message: string | null } | null>(null);
+  const { busy, error, run } = useSubmit();
+  const current = org?.gym_code ?? "";
+  const link = typeof window === "undefined" ? "" : `${window.location.origin}/g/${current}`;
+  useEffect(() => {
+    setCheck(null);
+    if (!editing || code.length < 4 || code === current) return;
+    const t = setTimeout(() => api("/public/gym-code/suggest", { org: false, params: { name: "gym", code } }).then(setCheck).catch(() => setCheck(null)), 350);
+    return () => clearTimeout(t);
+  }, [code, editing, current]);
+  if (!current) return null;
+  return (
+    <Card title="Gym code" subtitle="Staff type this when they log in. It also starts every member ID and staff ID.">
+      {!editing ? (
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="rounded-2xl bg-ink px-5 py-3 font-mono text-2xl font-bold tracking-[0.2em] text-white shadow-lift">{current}</div>
+          <div className="min-w-0 flex-1 space-y-1 text-sm text-slate-600">
+            <div>Member IDs look like <b className="font-mono text-slate-800">{current}-M00012</b>, staff IDs like <b className="font-mono text-slate-800">{current}-S0003</b>.</div>
+            <div className="flex items-center gap-2">Staff login link: <a href={link} className="truncate font-semibold text-brand-700 hover:underline">{link.replace(/^https?:\/\//, "")}</a>
+              <button type="button" className="text-xs font-semibold text-slate-500 hover:text-slate-800" onClick={() => navigator.clipboard?.writeText(link).then(() => toast.success("Link copied"))}>Copy</button>
+            </div>
+          </div>
+          {owner && <Button variant="secondary" onClick={() => { setCode(current); setEditing(true); }}>Change</Button>}
+        </div>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => {
+          await api("/settings", { method: "PATCH", body: { gym_code: code } });
+          toast.success(`Gym code is now ${code}`); setEditing(false); reload();
+        }); }}>
+          <Field label="New gym code" hint="4 to 12 letters or digits, starting with a letter.">
+            <Input value={code} onChange={(e) => setCode(normalizeGymCode(e.target.value))} required minLength={4} maxLength={12} autoFocus
+              aria-invalid={check ? !check.available : undefined} className="font-mono uppercase tracking-[0.14em] sm:w-64" />
+          </Field>
+          {check && <p className={cx("text-sm font-medium", check.available ? "text-emerald-700" : "text-red-600")}>{check.available ? `${code} is free.` : check.message}</p>}
+          <div className="rounded-2xl bg-amber-50 p-3.5 text-sm text-amber-900 ring-1 ring-amber-200">
+            Staff will need the new code to log in, and member IDs on cards you already printed will show the old code. Member numbers (M00012) don&apos;t change.
+          </div>
+          <ErrorBox error={error} />
+          <div className="flex gap-2">
+            <Button loading={busy} disabled={code === current || (check !== null && !check.available)}>Save new code</Button>
+            <Button type="button" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </Card>
   );
 }
 

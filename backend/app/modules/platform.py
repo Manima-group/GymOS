@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.codes import ensure_code_free
 from app.core.audit import audit
 from app.core.db import get_db, utcnow
 from app.core.deps import require_platform_admin
@@ -75,7 +76,7 @@ def _attention(org: Organization, use: dict, limits: dict) -> list[dict]:
 def _org_summary(db: Session, org: Organization) -> dict:
     use, limits = usage(db, org.id), effective_limits(org)
     out = {
-        "id": org.id, "name": org.name, "slug": org.slug, "type": org.type.value, "status": org.status.value,
+        "id": org.id, "name": org.name, "slug": org.slug, "gym_code": org.gym_code, "type": org.type.value, "status": org.status.value,
         "plan": org.plan.code, "plan_name": org.plan.name, "billing_cycle": org.billing_cycle,
         "monthly_value": round(_monthly_value(org), 2), "trial_ends_at": org.trial_ends_at,
         "subscription_ends_at": org.subscription_ends_at, "email": org.email, "phone": org.phone,
@@ -145,6 +146,7 @@ class TenantPatchIn(BaseModel):
     trial_ends_at: date | None = None
     limit_overrides: dict[str, int] | None = None
     name: str | None = None
+    gym_code: str | None = Field(default=None, max_length=20)
 
 
 class FeatureToggleIn(BaseModel):
@@ -179,6 +181,7 @@ def list_tenants(q: str | None = None, status: OrgStatus | None = None, plan: st
     if q:
         like = f"%{q.lower()}%"
         stmt = stmt.where(or_(func.lower(Organization.name).like(like), Organization.phone.like(like),
+                              func.lower(Organization.gym_code).like(like),
                               func.lower(Organization.email).like(like)))
     if plan:
         stmt = stmt.join(Plan, Organization.plan_id == Plan.id).where(Plan.code == plan)
@@ -246,7 +249,9 @@ def update_tenant(org_id: int, body: TenantPatchIn, admin: User = Depends(requir
         org.plan_id = plan.id
         db.flush()
         db.refresh(org)
-    for k in ("status", "billing_cycle", "subscription_ends_at", "trial_ends_at", "limit_overrides", "name"):
+    if changes.get("gym_code"):
+        changes["gym_code"] = ensure_code_free(db, changes["gym_code"], org.id)
+    for k in ("status", "billing_cycle", "subscription_ends_at", "trial_ends_at", "limit_overrides", "name", "gym_code"):
         if k in changes:
             setattr(org, k, changes[k])
     audit(db, "tenant.update", user_id=admin.id, org_id=org.id, entity="organization", entity_id=org.id,

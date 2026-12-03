@@ -6,7 +6,7 @@ import { toast } from "@/components/toast";
 import { PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Input, Spinner, Table, Td, useLoad, useSubmit } from "@/components/ui";
 import { api, fmtTime } from "@/lib/api";
-import { useSession } from "@/lib/session";
+import { memberId, useSession } from "@/lib/session";
 
 type Row = { id: number; member_name: string | null; member_code: string | null; staff_name: string | null; check_in_at: string; check_out_at: string | null; method: string };
 
@@ -41,7 +41,7 @@ export default function Attendance() {
           <ul className="mt-3 divide-y divide-slate-100">
             {found.data?.items.map((m: { id: number; full_name: string; member_code: string; subscription: { days_left: number } | null }) => (
               <li key={m.id} className="flex items-center justify-between py-2">
-                <div><div className="text-sm font-medium">{m.full_name}</div><div className="text-xs text-slate-500">{m.member_code}</div></div>
+                <div><div className="text-sm font-medium">{m.full_name}</div><div className="font-mono text-xs text-slate-500">{memberId(org, m.member_code)}</div></div>
                 <Button size="sm" onClick={() => checkin(m.id)}>Check in</Button>
               </li>
             ))}
@@ -68,7 +68,7 @@ export default function Attendance() {
             <Table head={["Who", "In", "Out", "Via"]}>
               {list.data.map((a: Row) => (
                 <tr key={a.id}>
-                  <Td><div className="font-medium">{a.member_name ?? a.staff_name}</div><div className="text-xs text-slate-500">{a.member_code ?? "Staff"}</div></Td>
+                  <Td><div className="font-medium">{a.member_name ?? a.staff_name}</div><div className="text-xs text-slate-500">{a.member_code ? memberId(org, a.member_code) : "Staff"}</div></Td>
                   <Td>{fmtTime(a.check_in_at)}</Td>
                   <Td>{a.check_out_at ? fmtTime(a.check_out_at) : (
                     <Button size="sm" variant="ghost" onClick={() => api(`/attendance/${a.id}/checkout`, { method: "POST" }).then(list.reload)}><LogOut className="h-3.5 w-3.5" />Out</Button>)}</Td>

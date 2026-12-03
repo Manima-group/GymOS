@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
+from app.core.codes import member_display_id
 from app.core.audit import audit
 from app.core.utils import sheet_safe
 from app.core.deps import TenantContext, require
@@ -331,12 +332,12 @@ def export_members(ctx: TenantContext = Depends(require("reports.read", "data_ex
     for m in ctx.db.scalars(select(Member).where(Member.org_id == ctx.org_id, ctx.branch_filter(Member.home_branch_id))
                             .order_by(Member.id)):
         s = current_subscription(ctx.db, m.id)
-        rows.append([m.member_code, m.full_name, m.phone, m.email or "", m.gender or "", m.dob, m.joined_on,
+        rows.append([member_display_id(ctx.org.gym_code, m.member_code), m.full_name, m.phone, m.email or "", m.gender or "", m.dob, m.joined_on,
                      branches.get(m.home_branch_id, ""), s.plan.name if s else "", s.start_date if s else None,
                      s.end_date if s else None, s.status.value if s else "none", float(s.amount_due) if s else 0])
     audit(ctx.db, "export.members", user_id=ctx.user.id, org_id=ctx.org_id, rows=len(rows))
     ctx.db.commit()
-    return _xlsx("Members", ["Code", "Name", "Phone", "Email", "Gender", "Date of birth", "Joined", "Branch", "Plan",
+    return _xlsx("Members", ["Member ID", "Name", "Phone", "Email", "Gender", "Date of birth", "Joined", "Branch", "Plan",
                              "Start", "End", "Status", "Due"], rows)
 
 
