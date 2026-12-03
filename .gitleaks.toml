@@ -1,0 +1,7 @@
+# Secret scanning (CI job "security"). Test files use obviously fake keys such as rzp_test_abcdef123.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake credentials in tests and documented placeholders"
+paths = ['''backend/tests/''', '''\.env\.example$''']

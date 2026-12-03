@@ -62,3 +62,23 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_API_URL: https://api.example.com/api/v1
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # scan the whole history, not just this commit
+      - name: No secrets committed (gitleaks)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml --redact --no-banner
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: No known-vulnerable Python packages
+        run: pip install pip-audit && pip-audit -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: No known-vulnerable npm packages (high or critical)
+        working-directory: frontend
+        run: npm audit --audit-level=high

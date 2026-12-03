@@ -9,19 +9,19 @@ tokens, rate limits and crash-resistance.
 """
 import re
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import jwt
 import pytest
 from conftest import API, Api, signup
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import Base, SessionLocal
 from app.core.security import create_refresh_token
 from app.main import app
-from app.models import OnlinePaymentLink, Organization, OrgStatus
+from app.models import OnlinePaymentLink, Organization
 
 PREFIX = API
 SKIP_PREFIXES = ("/platform", "/public", "/auth", "/webhooks", "/me")

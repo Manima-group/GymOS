@@ -7,7 +7,7 @@ from conftest import Api, signup
 from openpyxl import load_workbook
 
 from app.core.catalog import DEFAULT_PLANS, FEATURES, OPT_IN
-from app.models import Attendance, MemberSubscription
+from app.models import Attendance
 
 
 def test_opt_in_features_are_off_in_every_default_plan():

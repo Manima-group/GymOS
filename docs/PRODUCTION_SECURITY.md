@@ -19,7 +19,7 @@ A checklist for putting Gym-OS on a server. Everything here is free except the s
 
 | Setting | Value |
 |---|---|
-| `ENVIRONMENT` | `prod` (turns off API docs and dev OTP echo, requires admin two-step login) |
+| `ENVIRONMENT` | `prod` (turns off `/docs`, `/redoc` and `/openapi.json` and dev OTP echo, requires admin two-step login) |
 | `JWT_SECRET` | 64 random characters: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `SECRETS_KEY` | another 64 random characters; never change it after gyms save Razorpay keys |
 | `DB_PASSWORD` (root `.env`) | a long random password |
@@ -29,6 +29,12 @@ A checklist for putting Gym-OS on a server. Everything here is free except the s
 | `SENTRY_DSN` | from sentry.io (free), optional but recommended |
 
 Never commit `.env` files. Keep a copy of the secrets in a password manager.
+
+With `ENVIRONMENT=prod` the API **refuses to start** if `JWT_SECRET` is the default or under 32
+characters, if the database password is still the default `gymos`, or if `CORS_ORIGINS` contains `*`.
+Run the API with the Dockerfile's command (`uvicorn ... --workers 2`), never with `--reload`.
+Errors reach users only as "Something went wrong" plus a reference number; the full stack trace is in
+the API's log (`docker compose logs api`) and in Sentry under that number.
 
 ## 3. Start with HTTPS and backups
 
@@ -78,7 +84,10 @@ code, and **save the 8 backup codes** somewhere safe. Gym owners can turn it on 
 ## 6. Every change
 
 GitHub Actions (`.github/workflows/ci.yml`) runs all backend tests, including the tenant isolation
-tests, plus a frontend type check, lint and build on every pull request. Don't merge a red PR.
+tests, plus a frontend type check, lint and build on every pull request. A `security` job scans the
+whole git history for committed secrets (gitleaks) and fails on known-vulnerable Python packages or
+high/critical npm advisories. Dependabot (`.github/dependabot.yml`) opens weekly update PRs. Don't
+merge a red PR.
 
 ## If something goes wrong
 
