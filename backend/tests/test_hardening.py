@@ -99,12 +99,13 @@ def test_forwarded_ip_only_trusted_when_configured(client, monkeypatch):
     from app.core.ratelimit import client_ip
 
     class Req:
-        headers = {"x-forwarded-for": "1.2.3.4, 10.0.0.1"}
-        client = type("C", (), {"host": "10.0.0.1"})()
+        # the caller typed 1.2.3.4; our proxy (127.0.0.1) appended the address it really saw, 203.0.113.7
+        headers = {"x-forwarded-for": "1.2.3.4, 203.0.113.7"}
+        client = type("C", (), {"host": "127.0.0.1"})()
 
-    assert client_ip(Req()) == "10.0.0.1"
+    assert client_ip(Req()) == "127.0.0.1"
     monkeypatch.setattr(get_settings(), "trust_proxy", True)
-    assert client_ip(Req()) == "1.2.3.4"
+    assert client_ip(Req()) == "203.0.113.7"  # right-most entry: the part the caller can't fake
 
 
 # ---------------- payment void / refund ----------------

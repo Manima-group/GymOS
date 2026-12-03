@@ -108,8 +108,11 @@ def qr_checkin(body: QrCheckinIn, user: User = Depends(get_current_user), db: Se
 @router.post("/attendance/checkin")
 def manual_checkin(body: ManualCheckinIn, ctx: TenantContext = Depends(require("attendance.write", "attendance_qr"))):
     ensure_live(ctx.org)
-    member = ctx.owned(Member, body.member_id) if ctx.branch_id is None else ctx.db.get(Member, body.member_id)
+    member = ctx.db.get(Member, body.member_id)
     if not member or member.org_id != ctx.org_id:
+        raise not_found("Member")
+    # branch staff may check in their own branch's members, plus members whose plan covers every branch
+    if not ctx.can_access_branch(member.home_branch_id) and not member.all_branch_access:
         raise not_found("Member")
     branch_id = body.branch_id or ctx.branch_id or member.home_branch_id
     branch = ctx.owned(Branch, branch_id)

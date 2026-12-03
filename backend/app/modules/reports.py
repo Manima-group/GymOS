@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 
 from app.core.audit import audit
@@ -87,13 +87,25 @@ def expiring(days: int = Query(7, ge=0, le=60), ctx: TenantContext = Depends(req
 
 
 # ---------------- Settings ----------------
+class Branding(BaseModel):
+    """White-label branding. Shown on the public QR page, so only a colour and an https logo are accepted."""
+    model_config = ConfigDict(extra="forbid")
+    primary_color: str = Field("#0F172A", pattern=r"^#[0-9A-Fa-f]{6}$")
+    logo_url: str = Field("", max_length=500, pattern=r"^(https://[^\s\"'<>]+)?$")
+
+
 class SettingsPatch(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=160)
-    email: str | None = None
-    phone: str | None = None
-    gstin: str | None = Field(None, max_length=20)
+    email: EmailStr | None = None
+    phone: str | None = Field(None, min_length=10, max_length=15)
+    gstin: str | None = Field(None, max_length=20, pattern=r"^[0-9A-Za-z]*$")
     tax_percent: Decimal | None = Field(None, ge=0, le=28)
-    branding: dict | None = None
+    branding: Branding | None = None
+
+    @field_validator("email", "phone", "gstin", mode="before")
+    @classmethod
+    def blank_is_none(cls, v):
+        return None if isinstance(v, str) and not v.strip() else v
 
 
 @router.get("/context")
@@ -120,6 +132,9 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
     data = body.model_dump(exclude_unset=True)
     if "branding" in data and "white_label" not in ctx.features:
         raise forbidden("White-label branding needs the Premium plan")
+    for k in ("email", "phone", "name"):  # a blank field keeps the saved value
+        if k in data and data[k] is None:
+            data.pop(k)
     if data.get("phone"):
         data["phone"] = normalize_phone(data["phone"])
     if data.get("email"):
@@ -131,7 +146,7 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
 
 
 @router.get("/notifications")
-def notifications(limit: int = Query(100, le=500), ctx: TenantContext = Depends(require("reports.read"))):
+def notifications(limit: int = Query(100, ge=1, le=500), ctx: TenantContext = Depends(require("reports.read"))):
     rows = ctx.db.scalars(select(Notification).where(Notification.org_id == ctx.org_id)
                           .order_by(Notification.id.desc()).limit(limit))
     return [{"id": n.id, "channel": n.channel, "template": n.template, "recipient": n.recipient,

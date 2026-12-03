@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import aliased
 
 from app.core.audit import audit
+from app.core.utils import sheet_safe
 from app.core.deps import TenantContext, require
 from app.core.errors import bad_request
 from app.models import (
@@ -310,7 +311,7 @@ def _xlsx(title: str, header: list[str], rows: list[list]) -> Response:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="0F172A")
     for r in rows:
-        ws.append(r)
+        ws.append([sheet_safe(v) for v in r])
     for i, h in enumerate(header):
         ws.column_dimensions[ws.cell(1, i + 1).column_letter].width = max(12, len(h) + 4)
     ws.freeze_panes = "A2"
@@ -321,7 +322,9 @@ def _xlsx(title: str, header: list[str], rows: list[list]) -> Response:
 
 
 @router.get("/exports/members.xlsx")
-def export_members(ctx: TenantContext = Depends(require("members.read", "data_export"))):
+def export_members(ctx: TenantContext = Depends(require("reports.read", "data_export"))):
+    """Whole member list with phones: owners, managers and accountants only (not front desk or trainers),
+    so a departing desk employee can't walk away with every member's number in one click."""
     from app.modules.members import current_subscription
     branches = {b.id: b.name for b in ctx.db.scalars(select(Branch).where(Branch.org_id == ctx.org_id))}
     rows = []

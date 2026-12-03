@@ -11,14 +11,26 @@ from app.core.config import get_settings
 from app.core.db import utcnow
 
 
+def _pw_bytes(password: str) -> bytes:
+    # bcrypt only uses the first 72 bytes. bcrypt>=5 raises on longer input (a 500 on login/signup), so cut
+    # to 72 bytes ourselves: the same result older bcrypt gave, so existing hashes keep working.
+    return password.encode()[:72]
+
+
+# Compared against when the account doesn't exist, so a wrong login takes the same time either way
+# (otherwise response time reveals which emails/phones have accounts).
+_DUMMY_HASH = bcrypt.hashpw(b"gymos-timing-equaliser", bcrypt.gensalt()).decode()
+
+
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    return bcrypt.hashpw(_pw_bytes(password), bcrypt.gensalt()).decode()
 
 
 def verify_password(password: str, hashed: str | None) -> bool:
     if not hashed:
+        bcrypt.checkpw(_pw_bytes(password), _DUMMY_HASH.encode())
         return False
-    return bcrypt.checkpw(password.encode(), hashed.encode())
+    return bcrypt.checkpw(_pw_bytes(password), hashed.encode())
 
 
 def _token(sub: str, kind: str, delta: timedelta, extra: dict | None = None) -> str:
