@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, Table, Td, useLoad, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ROLE_LABEL, useSession } from "@/lib/session";
+import { toast } from "@/components/toast";
 
 type S = { id: number; full_name: string; phone: string; email: string | null; role: string; branch_id: number | null; is_active: boolean };
 
@@ -31,9 +32,15 @@ export default function Staff() {
                 <Td><Badge tone={s.role === "owner" ? "orange" : "slate"}>{ROLE_LABEL[s.role]}</Badge></Td>
                 <Td>{bname(s.branch_id)}</Td>
                 <Td>{isOwner && s.role !== "owner" && (
-                  <Button size="sm" variant="ghost" onClick={() => api(`/staff/${s.id}`, { method: "PATCH", body: { is_active: !s.is_active } }).then(list.reload)}>
-                    {s.is_active ? "Disable" : "Enable"}
-                  </Button>)}</Td>
+                  <div className="flex justify-end gap-1">
+                    <Button size="sm" variant="ghost" title="Log this person out of every phone and computer now"
+                      onClick={() => window.confirm(`Log ${s.full_name} out of every device now?`) && api(`/staff/${s.id}/sign-out`, { body: {} }).then(() => toast.success(`${s.full_name} has been logged out everywhere`))}>
+                      Sign out
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => api(`/staff/${s.id}`, { method: "PATCH", body: { is_active: !s.is_active } }).then(list.reload)}>
+                      {s.is_active ? "Disable" : "Enable"}
+                    </Button>
+                  </div>)}</Td>
               </tr>
             ))}
           </Table>

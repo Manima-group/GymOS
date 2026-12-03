@@ -7,7 +7,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import rls
 from app.core.audit import audit
+from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import forbidden, not_found
@@ -30,14 +32,29 @@ def get_current_user(
     user = db.get(User, int(payload["sub"]))
     if not user or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User inactive")
-    if token_is_stale(payload, user.password_changed_at):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired after a password change. Please log in again.")
+    if token_is_stale(payload, user.password_changed_at, user.token_version):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session ended. Please log in again.")
+    user._token_mfa = bool(payload.get("mfa"))  # signed in with password + authenticator code
     return user
+
+
+def ensure_admin_mfa(user: User) -> None:
+    """Manima admin accounts open every gym: in production they must use two-step login."""
+    if not get_settings().require_admin_2fa:
+        return
+    if not user.two_factor_enabled:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, {
+            "code": "mfa_setup_required",
+            "message": "Turn on two-step login (authenticator app) for this admin account first."})
+    if not getattr(user, "_token_mfa", False):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, {
+            "code": "mfa_required", "message": "Please log in again with your authenticator code."})
 
 
 def require_platform_admin(user: User = Depends(get_current_user)) -> User:
     if not user.is_platform_admin:
         raise forbidden("Platform admin only")
+    ensure_admin_mfa(user)
     return user
 
 
@@ -95,6 +112,7 @@ def get_tenant(
     if ou:
         role, branch_id, imp = ou.role, ou.branch_id, False
     elif user.is_platform_admin:  # Manima support access, owner-equivalent, audited by callers
+        ensure_admin_mfa(user)
         role, branch_id, imp = StaffRole.owner, None, True
     else:
         raise forbidden("Not a member of this organization")
@@ -108,7 +126,9 @@ def get_tenant(
             audit(log_db, "support.write", user_id=user.id, org_id=org.id, entity="request",
                   entity_id=f"{request.method} {request.url.path}")
             log_db.commit()
-    return TenantContext(db, user, org, role, branch_id, enabled_features(db, org), imp)
+    features = enabled_features(db, org)
+    rls.enter_tenant(db, org.id)  # second lock: from here on the database itself only shows this gym's rows
+    return TenantContext(db, user, org, role, branch_id, features, imp)
 
 
 def require(perm: str, feature: str | None = None):

@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin
@@ -28,6 +28,18 @@ class User(Base, TimestampMixin):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # tokens issued before this moment are rejected (password change/reset logs out other devices)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # bumped by "sign out all devices": every token carrying an older number stops working
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # two-step login (authenticator app). Secrets encrypted; backup codes hashed, each usable once.
+    totp_secret_enc: Mapped[str | None] = mapped_column(String(300))
+    totp_pending_enc: Mapped[str | None] = mapped_column(String(300))
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    backup_codes: Mapped[list | None] = mapped_column(JSON)
+
+    @property
+    def two_factor_enabled(self) -> bool:
+        return bool(self.totp_secret_enc and self.totp_enabled_at)
 
     org_roles: Mapped[list["OrgUser"]] = relationship(back_populates="user", lazy="selectin")
 

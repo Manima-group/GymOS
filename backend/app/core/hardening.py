@@ -102,6 +102,13 @@ def install(app: FastAPI) -> None:
     async def unexpected(request: Request, exc: Exception):
         ref = uuid.uuid4().hex[:10]
         log.exception("unhandled error ref=%s %s %s", ref, request.method, request.url.path)
+        if get_settings().sentry_dsn:
+            try:
+                import sentry_sdk
+                sentry_sdk.set_tag("ref", ref)
+                sentry_sdk.capture_exception(exc)
+            except ImportError:
+                pass
         # never send stack traces or SQL to the browser
         return JSONResponse({"detail": "Something went wrong. Please try again.", "ref": ref}, status_code=500)
 

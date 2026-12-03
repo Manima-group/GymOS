@@ -13,6 +13,8 @@ const CARDS: { key: string; title: string; what: string; icon: typeof Mail }[] =
   { key: "whatsapp", title: "WhatsApp (Meta Cloud API)", what: "WhatsApp reminders. Each message uses 1 credit.", icon: MessageCircle },
   { key: "razorpay_saas", title: "Razorpay for Gym-OS subscriptions", what: "Lets gyms pay Manima online; payments are recorded automatically.", icon: Wallet },
   { key: "gym_secrets", title: "Gyms' own Razorpay", what: "Lets each gym connect its own Razorpay so members pay online.", icon: ShieldCheck },
+  { key: "row_level_security", title: "Database lock (row-level security)", what: "A second wall inside Postgres: during a gym's request the database only shows that gym's rows.", icon: ShieldCheck },
+  { key: "error_tracking", title: "Error tracking (Sentry)", what: "Every server error is reported with its reference number so it can be fixed quickly.", icon: ShieldCheck },
 ];
 
 export default function Integrations() {

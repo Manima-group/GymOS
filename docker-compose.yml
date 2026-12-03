@@ -17,7 +17,8 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://gymos:${DB_PASSWORD:-gymos}@db:5432/gymos
     depends_on: { db: { condition: service_healthy } }
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]  # only reachable through Caddy (HTTPS), never directly from the internet
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health/ready').status == 200 else 1)"], interval: 30s, timeout: 5s, retries: 3 }
 
   # Reminders + SaaS billing lifecycle: runs every hour (idempotent, deduped).
   scheduler:
@@ -35,7 +36,29 @@ services:
       args: { NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:-http://localhost:8000/api/v1}" }
     restart: unless-stopped
     depends_on: [api]
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
+
+  # ---- production extras: docker compose --profile prod up -d ----
+  caddy:  # HTTPS in front of web + api
+    image: caddy:2.8-alpine
+    profiles: [prod]
+    restart: unless-stopped
+    environment: { APP_DOMAIN: "${APP_DOMAIN:-localhost}", API_DOMAIN: "${API_DOMAIN:-api.localhost}" }
+    ports: ["80:80", "443:443"]
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    depends_on: [web, api]
+
+  backup:  # nightly pg_dump, 14 days kept in the "backups" volume (copy it off the server too)
+    image: postgres:16-alpine
+    profiles: [prod]
+    restart: unless-stopped
+    environment: { PGPASSWORD: "${DB_PASSWORD:-gymos}", KEEP_DAYS: "14" }
+    volumes: ["./deploy/backup.sh:/backup.sh:ro", "backups:/backups"]
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on: { db: { condition: service_healthy } }
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
+  backups:

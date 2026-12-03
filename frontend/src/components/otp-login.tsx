@@ -20,7 +20,9 @@ export function OtpLogin({ onDone }: { onDone: () => void }) {
           setSent(true); setDevOtp(r.dev_otp ?? null);
         } else {
           auth.clear();
-          auth.set(await api("/auth/otp/verify", { body: { phone, code }, org: false }));
+          const r = await api("/auth/otp/verify", { body: { phone, code }, org: false });
+          if (r.mfa_required) throw new Error("This account uses two-step login. Please log in with your password and authenticator code on the Log in page.");
+          auth.set(r);
           onDone();
         }
       });

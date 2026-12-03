@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { Building2, Dumbbell, History, LayoutDashboard, Layers, LogOut, Menu, Plug, Search, ToggleRight, X } from "lucide-react";
+import { Building2, Dumbbell, History, LayoutDashboard, Layers, LogOut, Menu, Plug, Search, ShieldCheck, ToggleRight, X } from "lucide-react";
 import { cx } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { Avatar, FeedbackProvider } from "./kit";
@@ -15,6 +15,7 @@ const NAV: Item[] = [
   { href: "/admin/features", label: "Features for everyone", hint: "Switch a feature off for all gyms", icon: ToggleRight },
   { href: "/admin/integrations", label: "Integrations", hint: "SMS, WhatsApp, email and Razorpay status", icon: Plug },
   { href: "/admin/audit", label: "Activity log", hint: "Who changed what, and when", icon: History },
+  { href: "/admin/security", label: "My security", hint: "Two-step login and sign out everywhere", icon: ShieldCheck },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {
@@ -104,7 +105,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
             </form>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-10">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-10">
+          {me && !me.two_factor_enabled && !path.startsWith("/admin/security") && (
+            <Link href="/admin/security" className="mb-6 flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
+              <ShieldCheck className="h-5 w-5 shrink-0" />Turn on two-step login for this admin account. In production the console stays locked until you do.
+            </Link>
+          )}
+          {children}
+        </main>
       </div>
     </FeedbackProvider>
   );

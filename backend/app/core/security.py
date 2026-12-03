@@ -45,14 +45,24 @@ def _pwv(password_changed_at) -> dict:
     return {"pwv": password_changed_at.timestamp()} if password_changed_at else {}
 
 
+def session_claims(user) -> dict:
+    """What ties a token to the user's current sessions: password version + sign-out-everywhere counter."""
+    return {**_pwv(user.password_changed_at), "tv": user.token_version or 0}
+
+
 def create_access_token(user_id: int, extra: dict | None = None, password_changed_at=None) -> str:
     return _token(str(user_id), "access", timedelta(minutes=get_settings().access_token_minutes),
                   {**_pwv(password_changed_at), **(extra or {})})
 
 
-def create_refresh_token(user_id: int, password_changed_at=None) -> str:
+def create_refresh_token(user_id: int, password_changed_at=None, extra: dict | None = None) -> str:
     return _token(str(user_id), "refresh", timedelta(days=get_settings().refresh_token_days),
-                  _pwv(password_changed_at))
+                  {**_pwv(password_changed_at), **(extra or {})})
+
+
+def create_mfa_token(user_id: int, claims: dict) -> str:
+    """Short-lived proof that the password was right; only exchangeable for tokens with an authenticator code."""
+    return _token(str(user_id), "mfa", timedelta(minutes=5), claims)
 
 
 def decode_token(token: str, expected_type: str) -> dict:
@@ -63,8 +73,10 @@ def decode_token(token: str, expected_type: str) -> dict:
     return payload
 
 
-def token_is_stale(payload: dict, password_changed_at) -> bool:
-    """True if the token was issued before the user's last password change/reset."""
+def token_is_stale(payload: dict, password_changed_at, token_version: int = 0) -> bool:
+    """True if the token was issued before the user's last password change/reset or "sign out everywhere"."""
+    if (payload.get("tv") or 0) != (token_version or 0):
+        return True
     if not password_changed_at:
         return False
     return payload.get("pwv") != password_changed_at.timestamp()
