@@ -446,6 +446,24 @@ def cash_summary(day: date | None = None, branch_id: int | None = None,
         else:
             s["payments"] += cnt
             s["refunded_amount"] += (gross or 0) - (net or 0)
+    if "pos" in ctx.features:  # shop bills collected by the same staff
+        from app.models import Sale
+        sconds = [Sale.org_id == ctx.org_id, ctx.branch_filter(Sale.branch_id), Sale.status == "paid",
+                  Sale.sold_at >= start, Sale.sold_at < start + timedelta(days=1)]
+        if branch_id:
+            sconds.append(Sale.branch_id == branch_id)
+        if not see_all:
+            sconds.append(Sale.recorded_by == ctx.user.id)
+        for uid, method, cnt, amt in ctx.db.execute(select(Sale.recorded_by, Sale.method, func.count(),
+                                                           func.sum(Sale.total)).where(*sconds)
+                                                    .group_by(Sale.recorded_by, Sale.method)):
+            s = staff.setdefault(uid, {"user_id": uid, "by_method": {m: Decimal(0) for m in methods},
+                                       "payments": 0, "total": Decimal(0), "voided": 0,
+                                       "voided_amount": Decimal(0), "refunded_amount": Decimal(0)})
+            s["by_method"][method] = s["by_method"].get(method, Decimal(0)) + (amt or 0)
+            s["total"] += amt or 0
+            s["shop_bills"] = s.get("shop_bills", 0) + cnt
+            s["shop_sales"] = s.get("shop_sales", Decimal(0)) + (amt or 0)
     names = {u.id: u.full_name for u in ctx.db.scalars(select(User).where(User.id.in_([k for k in staff if k])))}
     items = sorted(staff.values(), key=lambda s: -s["total"])
     for s in items:

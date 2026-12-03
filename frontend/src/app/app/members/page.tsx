@@ -1,11 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, Search, Users } from "lucide-react";
+import { Download, FileSpreadsheet, Plus, Search, Users } from "lucide-react";
+import { ImportMembers } from "@/components/import-members";
 import { Locked, PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Input, Spinner, Table, Td, cx, useLoad } from "@/components/ui";
 import { AddMember, SubBadge, type Sub } from "@/components/members";
-import { api, fmtDate } from "@/lib/api";
+import { api, fmtDate, openAuthed } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 type Member = { id: number; member_code: string; full_name: string; phone: string; subscription: Sub | null; home_branch_id: number };
@@ -19,6 +20,7 @@ export default function Members() {
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const list = useLoad(() => api("/members", { params: { q, membership: filter, page } }), [q, filter, page]);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("add")) setOpen(true); }, []);
   if (!has("members")) return <Locked feature="members" />;
@@ -26,7 +28,11 @@ export default function Members() {
   return (
     <>
       <PageHeader title="Members" subtitle={list.data ? `${list.data.total} members. Tap a member to renew, take a payment or freeze.` : undefined}
-        action={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add member</Button>} />
+        action={<>
+          {has("data_export") && <Button variant="secondary" onClick={() => openAuthed("/exports/members.xlsx", "members.xlsx")}><Download className="h-4 w-4" />Excel</Button>}
+          {has("member_import") && <Button variant="secondary" onClick={() => setImporting(true)}><FileSpreadsheet className="h-4 w-4" />Import</Button>}
+          <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add member</Button>
+        </>} />
       <Card>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
@@ -68,6 +74,7 @@ export default function Members() {
           </Empty>
         )}
       </Card>
+      <ImportMembers open={importing} onClose={() => setImporting(false)} onDone={() => { setImporting(false); list.reload(); }} />
       <AddMember open={open} onClose={() => setOpen(false)} onDone={(id) => router.push(`/app/members/${id}?new=1`)} />
     </>
   );

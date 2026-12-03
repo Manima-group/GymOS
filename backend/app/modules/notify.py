@@ -33,6 +33,7 @@ TEMPLATES = {
     "dues_pending": "Hi {name}, ₹{amount} is pending for your {gym} membership. Please clear it at the desk.",
     "birthday": "Happy birthday {name}! 🎉 Wishing you a strong year ahead from {gym}.",
     "inactive": "Hi {name}, we missed you at {gym}! It's been {days} days. See you soon 💪",
+    "class_cancelled": "Hi {name}, {class_name} at {gym} on {when} is cancelled. Sorry for the change!",
     "payment_link": "Hi {name}, pay ₹{amount} for your {gym} membership online: {url}",
     "payment_receipt": "Payment received: ₹{amount} (Invoice {invoice_no}) at {gym}. Thank you!",
     "owner_daily_summary": "{gym} today: {checkins} check-ins, ₹{revenue} collected, {expiring} memberships expiring in 7 days.",

@@ -18,6 +18,8 @@ export type NavItem = {
   hint?: string;
   /** Only usable after the gym has finished setup and gone live. */
   needsLive?: boolean;
+  /** Optional feature (off by default): hide the item entirely until Manima turns it on. */
+  optional?: boolean;
 };
 
 export type SetupProgress = { done: number; total: number; live: boolean } | null;
@@ -26,7 +28,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
   const path = usePathname();
   const { me, org, has, logout } = useSession();
   const [open, setOpen] = useState(false);
-  const visible = nav.filter((n) => !n.roles || (org && n.roles.includes(org.role)));
+  const visible = nav.filter((n) => (!n.roles || (org && n.roles.includes(org.role))) && !(n.optional && n.feature && !has(n.feature)));
   const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
   const notLive = !!setup && !setup.live;
 

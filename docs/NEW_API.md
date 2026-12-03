@@ -52,8 +52,54 @@ Payments now include `status` (paid/refunded/void), `refunded_amount`, `net_amou
 | reports_advanced | GET | /reports/attendance?date_from&date_to | |
 | data_export | GET | /exports/members.xlsx, /exports/payments.xlsx?date_from&date_to | |
 
+## Trainers & PT — feature `trainers`
+| GET/POST/PATCH | /pt/packages, /pt/packages/{id} | name, sessions, validity_days, price | |
+| POST | /members/{id}/pt | package_id, trainer_user_id, start_date?, discount?, payment? | sell PT |
+| GET | /pt/subscriptions?trainer_user_id=&member_id=&status=active | | trainers only see their own clients |
+| POST | /pt/subscriptions/{id}/sessions | notes? | mark one session done (trainer phone) |
+| GET | /pt/subscriptions/{id}/sessions | | |
+| POST | /pt/subscriptions/{id}/payments, /cancel | | |
+| GET | /reports/trainers?month= | | sessions, active clients, PT sales/collected |
+| GET | /trainers | | picker list (trainers, managers, owner) |
+
+## Classes — feature `classes`
+| POST | /classes | name, starts_at, duration_minutes, capacity, trainer_user_id?, repeat_weekly_until?, weekdays? | weekly repeats |
+| GET | /classes?date_from&date_to&branch_id | | with booked / waitlisted / spots_left |
+| GET | /classes/{id} | | bookings list |
+| PATCH | /classes/{id}?apply_to_series= | | |
+| POST | /classes/{id}/cancel?apply_to_series= | | messages booked members |
+| POST | /classes/{id}/bookings | member_id | desk booking; waitlist when full |
+| POST | /classes/{id}/bookings/{bid}/cancel, /mark | status: attended / no_show | |
+| GET | /me/classes?days=7 | | member app timetable with `my_booking` |
+| POST | /me/classes/{id}/book, /me/classes/{id}/cancel | | waitlist auto-promotes |
+
+## Workouts & diet — feature `workouts`
+| GET | /workout-templates?kind=workout\|diet | | library |
+| POST | /workout-templates/starter | | adds 2 workouts + 2 Indian diet plans (idempotent) |
+| POST/PATCH | /workout-templates, /workout-templates/{id} | kind, name, level, goal, description, content | |
+| POST | /members/{id}/plans | template_id (or kind+title+content), notes, replace_current=true | |
+| GET | /members/{id}/plans?include_old= | | |
+| PATCH | /member-plans/{id} | title, content, notes, is_active | tweak member's copy |
+| POST/GET | /members/{id}/measurements | weight_kg, height_cm, body_fat_percent, chest/waist/hips/arms_cm | GET has `progress` (start/latest/change) and BMI |
+| DELETE | /measurements/{id} | | |
+| GET | /me/plans | | member app: workout, diet, measurements, progress per gym |
+Content shape: workout `{"days":[{"title","items":[{"name","sets","reps","rest","notes"}]}]}`,
+diet `{"meals":[{"title","time","items":["…"]}]}`.
+
+## Shop (POS / inventory) — feature `pos`
+| GET | /pos/products?branch_id=&q= | | with `stock` (per branch) and `low_stock` |
+| POST/PATCH | /pos/products, /pos/products/{id} | name, category, price, cost, track_stock, low_stock_at, opening_stock | owner/manager |
+| POST | /pos/products/{id}/stock | qty, reason=purchase\|adjust, unit_cost?, notes | |
+| GET | /pos/products/{id}/stock-history | | |
+| POST | /pos/sales | items[{product_id, qty}], member_id?, customer_name?, method, discount | desk; refuses overselling |
+| GET | /pos/sales?day= | | |
+| GET | /pos/sales/{id}/receipt | | printable bill |
+| POST | /pos/sales/{id}/void | reason | stock goes back |
+| GET | /pos/summary?date_from&date_to | | sales, cost, gross profit, top products, low stock |
+Shop sales also appear in `/reports/cash-summary` and `/reports/pnl` (`shop_sales`).
+
 ## Manima admin
 | GET | /platform/integrations | | which providers are configured, missing templates, webhook URL |
 New feature keys (all off in every plan): `online_payments`, `member_import`, `upi_qr`,
-`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`. Descriptions are seeded into
+`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`, `workouts`, `pos`. Descriptions are seeded into
 `features.description`.

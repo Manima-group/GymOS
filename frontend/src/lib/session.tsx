@@ -62,11 +62,26 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-2xl">⏸️</span>
       <h1 className="text-2xl font-bold">Your Gym-OS access is paused</h1>
       <p className="max-w-md text-slate-600">{blocked} Contact Manima at business@manima.co.in to renew. Your data is safe.</p>
+      <PayToReactivate />
       <button className="text-sm font-semibold text-brand-600" onClick={value.logout}>Log out</button>
     </div>
   );
   if (!me) return <SplashLoader />;
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+
+/** Owners of a paused gym can renew online (if Manima has online payments set up) without contacting support. */
+function PayToReactivate() {
+  const [info, setInfo] = useState<{ pay_online_available: boolean; amount_per_period: number; billing_cycle: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api("/billing/saas").then(setInfo).catch(() => setInfo(null)); }, []);
+  if (!info?.pay_online_available) return null;
+  return (
+    <button disabled={busy} onClick={async () => { setBusy(true); try { const l = await api("/billing/saas/pay-link", { body: { periods: 1 } }); window.location.href = l.short_url; } finally { setBusy(false); } }}
+      className="mt-2 inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 px-5 text-sm font-semibold text-white shadow-glow transition active:scale-[0.97] disabled:opacity-60">
+      Renew now: ₹{Number(info.amount_per_period).toLocaleString("en-IN")} per {info.billing_cycle === "yearly" ? "year" : "month"}
+    </button>
+  );
 }
 
 function SplashLoader() {

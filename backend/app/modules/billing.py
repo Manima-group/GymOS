@@ -16,7 +16,8 @@ from app.core.errors import bad_request
 from app.core.sequences import next_seq
 from app.core.setup import ensure_live
 from app.models import (
-    Branch, Member, Organization, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus,
+    Branch, Member, MemberSubscription, MembershipPlan, Organization, Payment, PaymentMethod, PtSubscription,
+    SubscriptionStatus,
 )
 from app.modules.members import sub_out
 from app.modules.notify import queue
@@ -97,21 +98,23 @@ def record_payment(ctx: TenantContext, member: Member, sub: MemberSubscription |
 
 def post_payment(db: Session, org: Organization, features: set[str], user_id: int | None, member: Member,
                  sub: MemberSubscription | None, body: PaymentIn, *, allow_overpay: bool = False,
-                 notify: bool = True) -> Payment:
+                 notify: bool = True, pt_sub=None) -> Payment:
     """Record a member payment: invoice number, GST split, membership paid amount, receipt message, audit.
     Used by the desk (record_payment) and by online payment webhooks (no logged-in user)."""
-    if sub is not None and body.amount > sub.amount_due and not allow_overpay:
-        raise bad_request(f"Amount exceeds due ({sub.amount_due})")
+    target = sub if sub is not None else pt_sub
+    if target is not None and body.amount > target.amount_due and not allow_overpay:
+        raise bad_request(f"Amount exceeds due ({target.amount_due})")
     seq = next_seq(db, org.id, "invoice_seq")
     invoice_no = f"{org.slug[:6].upper()}-{date.today():%y%m}-{seq:05d}"
     rate = Decimal(org.tax_percent or 0)
     tax = (body.amount * rate / (100 + rate)).quantize(TWO, ROUND_HALF_UP) if rate else Decimal(0)
-    p = Payment(org_id=org.id, branch_id=sub.branch_id if sub else member.home_branch_id, member_id=member.id,
-                subscription_id=sub.id if sub else None, invoice_no=invoice_no, amount=body.amount, tax_amount=tax,
+    p = Payment(org_id=org.id, branch_id=target.branch_id if target else member.home_branch_id, member_id=member.id,
+                subscription_id=sub.id if sub else None, pt_subscription_id=pt_sub.id if pt_sub else None,
+                invoice_no=invoice_no, amount=body.amount, tax_amount=tax,
                 method=body.method, reference=body.reference, notes=body.notes, recorded_by=user_id)
     db.add(p)
-    if sub is not None:
-        sub.amount_paid += body.amount
+    if target is not None:
+        target.amount_paid += body.amount
     db.flush()
     channel = _notify_channel(features)
     recipient = member.email if channel == "email" else member.phone
@@ -129,7 +132,7 @@ def payment_out(p: Payment) -> dict:
             "branch_id": p.branch_id, "amount": p.amount, "tax_amount": p.tax_amount, "method": p.method.value,
             "reference": p.reference, "paid_at": p.paid_at, "recorded_by": p.recorded_by, "status": p.status,
             "refunded_amount": p.refunded_amount, "net_amount": p.net_amount, "void_reason": p.void_reason,
-            "voided_at": p.voided_at}
+            "voided_at": p.voided_at, "pt_subscription_id": p.pt_subscription_id}
 
 
 # ---------------- Subscriptions ----------------
@@ -223,10 +226,10 @@ class RefundIn(BaseModel):
 
 
 def _reduce_paid(ctx: TenantContext, p: Payment, amount: Decimal) -> None:
-    if p.subscription_id:
-        sub = ctx.db.get(MemberSubscription, p.subscription_id)
-        if sub:
-            sub.amount_paid = max(Decimal(0), sub.amount_paid - amount)
+    for model, ref in ((MemberSubscription, p.subscription_id), (PtSubscription, p.pt_subscription_id)):
+        target = ctx.db.get(model, ref) if ref else None
+        if target:
+            target.amount_paid = max(Decimal(0), target.amount_paid - amount)
 
 
 @router.post("/payments/{payment_id}/void")
@@ -304,6 +307,10 @@ def receipt(payment_id: int, ctx: TenantContext = Depends(require("payments.read
     e = html.escape
     rows = f"<tr><td>{e(sub.plan.name)} ({sub.start_date:%d %b %Y} – {sub.end_date:%d %b %Y})</td>" \
            f"<td>₹{p.amount}</td></tr>" if sub else f"<tr><td>{e(p.notes or 'Payment')}</td><td>₹{p.amount}</td></tr>"
+    if p.pt_subscription_id:
+        pt = ctx.db.get(PtSubscription, p.pt_subscription_id)
+        rows = f"<tr><td>Personal training: {e(pt.package.name)} ({pt.sessions_total} sessions, " \
+               f"{pt.start_date:%d %b %Y} – {pt.end_date:%d %b %Y})</td><td>₹{p.amount}</td></tr>"
     gst = f"<p>GSTIN: {e(org.gstin)}</p>" if org.gstin else ""
     tax = f"<p>Includes GST ₹{p.tax_amount}</p>" if p.tax_amount else ""
     from app.modules.desk_tools import receipt_upi_block  # local import: desk_tools imports billing
