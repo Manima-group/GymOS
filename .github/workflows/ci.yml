@@ -36,7 +36,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       # includes tests/test_tenant_isolation.py: no merge if one gym can reach another gym's data
-      - run: pytest -q
+      - run: python -m pytest -q
       - name: Migrations apply cleanly from scratch
         env:
           DATABASE_URL: postgresql+psycopg://gymos:gymos@localhost:5432/gymos_migrations
