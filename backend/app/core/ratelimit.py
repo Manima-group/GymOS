@@ -15,10 +15,17 @@ from app.models import RateLimitHit
 
 
 def client_ip(request: Request) -> str:
-    if get_settings().trust_proxy:
-        fwd = request.headers.get("x-forwarded-for")
+    """The caller's IP. Behind our own proxy (TRUST_PROXY=true) use the address the proxy saw.
+
+    X-Forwarded-For is "client-supplied, ..., address our proxy saw": anything to the left of the last
+    entry can be typed in by the caller, so only the right-most entry is trusted. Taking the first entry
+    let anyone dodge every rate limit by sending a different fake IP on each request.
+    """
+    s = get_settings()
+    if s.trust_proxy:
+        fwd = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
         if fwd:
-            return fwd.split(",")[0].strip()
+            return fwd[-min(max(s.trusted_proxy_hops, 1), len(fwd))]
         real = request.headers.get("x-real-ip")
         if real:
             return real.strip()

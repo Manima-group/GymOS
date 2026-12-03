@@ -51,7 +51,8 @@ Put Nginx/Caddy in front for HTTPS and run a nightly `pg_dump` backup.
 
 ## Architecture notes
 - Modular monolith: `backend/app/modules/*` (auth, onboarding, platform, branches, members, billing, attendance, reports, notify).
-- Tenant isolation: every tenant table has `org_id`. All access goes through `TenantContext.owned()` / `branch_filter()`, and `require(perm, feature)` checks RBAC, plan features and suspension on the server.
+- Tenant isolation: every tenant table has `org_id`. All access goes through `TenantContext.owned()` / `branch_filter()`, and `require(perm, feature)` checks RBAC, plan features and suspension on the server. `tests/test_tenant_isolation.py` calls every gym route with another gym's ids and another gym's `X-Org-Id` and fails if anything answers or changes; keep it green when adding endpoints.
+- Health: `/health` (process up) and `/health/ready` (database reachable, 503 if not) for uptime monitors.
 - Features resolve as plan defaults → per-tenant override → global kill switch (`core/entitlements.py`).
 - Business timezone: IST (DB session + container `TZ`).
 - AI-ready: clean event tables (attendance, payments, notifications), an `ai` feature flag, and Postgres (add `pgvector` when needed).

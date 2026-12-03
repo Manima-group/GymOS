@@ -227,19 +227,22 @@ def trainer_report(month: str | None = None, ctx: TenantContext = Depends(requir
                                                       OrgUser.role == StaffRole.trainer,
                                                       ctx.branch_filter(OrgUser.branch_id))))
     pt_ids = [u.user_id for u in staff]
+    in_scope = ctx.branch_filter(PtSubscription.branch_id)
     active = dict(ctx.db.execute(select(PtSubscription.trainer_user_id, func.count()).where(
-        PtSubscription.org_id == ctx.org_id, PtSubscription.status == "active").group_by(PtSubscription.trainer_user_id)
-    ).all())
-    sessions = dict(ctx.db.execute(select(PtSession.trainer_user_id, func.count()).where(
-        PtSession.org_id == ctx.org_id, PtSession.held_at >= start, PtSession.held_at < end)
+        PtSubscription.org_id == ctx.org_id, in_scope, PtSubscription.status == "active")
+        .group_by(PtSubscription.trainer_user_id)).all())
+    sessions = dict(ctx.db.execute(select(PtSession.trainer_user_id, func.count())
+                                   .join(PtSubscription, PtSubscription.id == PtSession.pt_subscription_id).where(
+        PtSession.org_id == ctx.org_id, in_scope, PtSession.held_at >= start, PtSession.held_at < end)
         .group_by(PtSession.trainer_user_id)).all())
     sold = dict(ctx.db.execute(select(PtSubscription.trainer_user_id,
                                       func.sum(PtSubscription.price - PtSubscription.discount)).where(
-        PtSubscription.org_id == ctx.org_id, PtSubscription.created_at >= start, PtSubscription.created_at < end,
-        PtSubscription.status != "cancelled").group_by(PtSubscription.trainer_user_id)).all())
+        PtSubscription.org_id == ctx.org_id, in_scope, PtSubscription.created_at >= start,
+        PtSubscription.created_at < end, PtSubscription.status != "cancelled")
+        .group_by(PtSubscription.trainer_user_id)).all())
     collected = dict(ctx.db.execute(select(PtSubscription.trainer_user_id, func.sum(Payment.net_amount))
                                     .join(PtSubscription, PtSubscription.id == Payment.pt_subscription_id).where(
-        Payment.org_id == ctx.org_id, Payment.paid_at >= start, Payment.paid_at < end)
+        Payment.org_id == ctx.org_id, in_scope, Payment.paid_at >= start, Payment.paid_at < end)
         .group_by(PtSubscription.trainer_user_id)).all())
     ids = set(pt_ids) | set(active) | set(sessions) | set(sold)
     names = _names(ctx.db, ids)

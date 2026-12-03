@@ -28,7 +28,7 @@ from app.core.errors import bad_request
 from app.core.permissions import has_permission
 from app.core.setup import ensure_live
 from app.core.sequences import next_seq
-from app.core.utils import normalize_phone
+from app.core.utils import normalize_phone, sheet_safe
 from app.models import (
     Attendance, Branch, Member, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus, User,
 )
@@ -85,7 +85,7 @@ def import_template(ctx: TenantContext = Depends(require("members.write", "membe
         "Your plans: " + (", ".join(plans) or "(none yet: add plans first)"),
         "Your branches: " + ", ".join(branches),
     ]:
-        help_.append([line])
+        help_.append([sheet_safe(line)])
     help_.column_dimensions["A"].width = 110
     buf = io.BytesIO()
     wb.save(buf)
@@ -93,15 +93,38 @@ def import_template(ctx: TenantContext = Depends(require("members.write", "membe
                     headers={"Content-Disposition": 'attachment; filename="gymos-members-template.xlsx"'})
 
 
+MAX_COLUMNS = 30
+MAX_CELL = 500
+
+
 def _rows(filename: str, data: bytes) -> list[list]:
+    """At most MAX_IMPORT_ROWS + a few rows and MAX_COLUMNS columns are read, so a booby-trapped file
+    (a tiny .xlsx that unzips to millions of rows) can't exhaust the server's memory."""
+    cap = MAX_IMPORT_ROWS + 50
+    out: list[list] = []
     if filename.lower().endswith(".csv"):
         text = data.decode("utf-8-sig", errors="replace")
-        return [row for row in csv.reader(io.StringIO(text))]
+        csv.field_size_limit(10_000)
+        try:
+            for row in csv.reader(io.StringIO(text)):
+                out.append([c[:MAX_CELL] for c in row[:MAX_COLUMNS]])
+                if len(out) > cap:
+                    break
+        except csv.Error as e:
+            raise bad_request("Couldn't read the CSV file.") from e
+        return out
+    if not data.startswith(b"PK"):
+        raise bad_request("Couldn't read the file. Upload the .xlsx template or a .csv file.")
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        for r in wb.worksheets[0].iter_rows(values_only=True, max_col=MAX_COLUMNS):
+            out.append([c[:MAX_CELL] if isinstance(c, str) else c for c in r])
+            if len(out) > cap:
+                break
+        wb.close()
     except Exception as e:  # noqa: BLE001 - any parse failure is a user file problem
         raise bad_request("Couldn't read the file. Upload the .xlsx template or a .csv file.") from e
-    return [list(r) for r in wb.worksheets[0].iter_rows(values_only=True)]
+    return out
 
 
 def _date(v) -> date | None:
@@ -133,7 +156,7 @@ async def import_members(file: UploadFile = File(...), dry_run: bool = Query(Tru
                          ctx: TenantContext = Depends(require("members.write", "member_import"))):
     """Check (dry_run=true, default) or import members from the Excel template / a CSV.
     Returns one result per row so the UI can show exactly what will happen before importing."""
-    data = await file.read()
+    data = await file.read(5 * 1024 * 1024 + 1)
     if len(data) > 5 * 1024 * 1024:
         raise bad_request("File is too large (max 5 MB)")
     rows = [r for r in _rows(file.filename or "", data) if any(_text(c) for c in r)]

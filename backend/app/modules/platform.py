@@ -174,7 +174,7 @@ def _org(db: Session, org_id: int) -> Organization:
 
 @router.get("/tenants")
 def list_tenants(q: str | None = None, status: OrgStatus | None = None, plan: str | None = None, page: int = Query(1, ge=1),
-                 size: int = Query(25, le=100), db: Session = Depends(get_db)):
+                 size: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
     stmt = select(Organization)
     if q:
         like = f"%{q.lower()}%"
@@ -420,7 +420,7 @@ def kill_switch(key: str, body: FeatureToggleIn, admin: User = Depends(require_p
 
 
 @router.get("/audit")
-def audit_log(org_id: int | None = None, limit: int = Query(100, le=500), db: Session = Depends(get_db)):
+def audit_log(org_id: int | None = None, limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
     stmt = (select(AuditLog, User.full_name, Organization.name)
             .outerjoin(User, AuditLog.user_id == User.id)
             .outerjoin(Organization, AuditLog.org_id == Organization.id)

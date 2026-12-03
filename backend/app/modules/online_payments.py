@@ -24,7 +24,7 @@ from app.core.config import get_settings
 from app.core.crypto import SecretsUnavailable, decrypt, encrypt, mask, secrets_available
 from app.core.db import get_db, utcnow
 from app.core.deps import TenantContext, get_current_user, require
-from app.core.entitlements import enabled_features
+from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import bad_request, forbidden, not_found
 from app.integrations import razorpay
 from app.integrations.common import ProviderError, ProviderNotConfigured
@@ -186,10 +186,13 @@ def create_link(sub_id: int, body: LinkIn, ctx: TenantContext = Depends(require(
 
 @router.get("/payment-links")
 def list_links(status_: str | None = Query(None, alias="status", pattern="^(created|paid|cancelled|expired)$"),
-               member_id: int | None = None, limit: int = Query(100, le=500),
+               member_id: int | None = None, limit: int = Query(100, ge=1, le=500),
                ctx: TenantContext = Depends(require("payments.read", "online_payments"))):
     stmt = select(OnlinePaymentLink).where(OnlinePaymentLink.org_id == ctx.org_id,
                                            OnlinePaymentLink.purpose == "member")
+    if ctx.branch_id is not None:  # branch staff see links for their branch's members only
+        stmt = stmt.join(Member, Member.id == OnlinePaymentLink.member_id).where(
+            ctx.branch_filter(Member.home_branch_id))
     if status_:
         stmt = stmt.where(OnlinePaymentLink.status == status_)
     if member_id:
@@ -202,6 +205,7 @@ def cancel_link(link_id: int, ctx: TenantContext = Depends(require("payments.wri
     link = ctx.db.get(OnlinePaymentLink, link_id)
     if not link or link.org_id != ctx.org_id or link.purpose != "member":
         raise not_found("Payment link")
+    ctx.owned(Member, link.member_id, "Payment link")  # branch scope
     if link.status != "created":
         raise bad_request(f"Link is already {link.status}")
     keys = gym_keys(ctx.org)
@@ -223,6 +227,8 @@ def member_pay(sub_id: int, user: User = Depends(get_current_user), db: Session 
     if not sub or not member or member.user_id != user.id:
         raise not_found("Membership")
     org = db.get(Organization, sub.org_id)
+    if member.org_id != org.id or not org_is_operational(org):
+        raise not_found("Membership")
     feats = enabled_features(db, org)
     if "member_app" not in feats:
         raise not_found("Membership")

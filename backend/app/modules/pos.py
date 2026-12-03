@@ -136,7 +136,7 @@ def add_stock(product_id: int, body: StockIn, ctx: TenantContext = Depends(requi
 
 
 @router.get("/products/{product_id}/stock-history")
-def stock_history(product_id: int, limit: int = Query(100, le=500),
+def stock_history(product_id: int, limit: int = Query(100, ge=1, le=500),
                   ctx: TenantContext = Depends(require("pos.manage", "pos"))):
     p = ctx.owned(Product, product_id)
     rows = ctx.db.scalars(select(StockMove).where(StockMove.product_id == p.id, ctx.branch_filter(StockMove.branch_id))
@@ -239,7 +239,7 @@ def void_sale(sale_id: int, body: VoidIn, ctx: TenantContext = Depends(require("
 
 
 @router.get("/sales")
-def list_sales(day: date | None = None, branch_id: int | None = None, limit: int = Query(200, le=1000),
+def list_sales(day: date | None = None, branch_id: int | None = None, limit: int = Query(200, ge=1, le=1000),
                ctx: TenantContext = Depends(require("pos.sell", "pos"))):
     day = day or date.today()
     start = datetime.combine(day, time.min)

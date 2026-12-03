@@ -24,8 +24,8 @@ LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW = 10, 900  # 10 wrong passwords per account 
 
 
 class LoginIn(BaseModel):
-    login: str = Field(description="email or phone")
-    password: str
+    login: str = Field(min_length=3, max_length=160, description="email or phone")
+    password: str = Field(min_length=1, max_length=128)
 
 
 class TokenOut(BaseModel):
@@ -60,11 +60,17 @@ class ResetIn(ForgotIn):
     new_password: str = Field(min_length=8, max_length=128)
 
 
-def _find_user(db: Session, login: str) -> User | None:
+def _ident(login: str) -> str:
+    """Canonical form of an email/phone, so "+91 98765 43210" and "9876543210" share one rate-limit counter."""
     ident = login.strip().lower()
+    return ident if "@" in ident else normalize_phone(ident)
+
+
+def _find_user(db: Session, login: str) -> User | None:
+    ident = _ident(login)
     if "@" in ident:
         return db.scalar(select(User).where(User.email == ident))
-    return db.scalar(select(User).where(User.phone == normalize_phone(ident)))
+    return db.scalar(select(User).where(User.phone == ident))
 
 
 def _set_password(db: Session, user: User, new_password: str) -> None:
@@ -81,7 +87,7 @@ def issue_tokens(db: Session, user: User) -> TokenOut:
 
 @router.post("/login", response_model=TokenOut, dependencies=[limit_ip("login", 30, 300)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
-    fail_key = f"login_fail:id:{body.login.strip().lower()}"
+    fail_key = f"login_fail:id:{_ident(body.login)}"
     if get_settings().rate_limit_enabled and current_count(fail_key, LOGIN_FAIL_WINDOW) >= LOGIN_FAIL_LIMIT:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
                             {"code": "rate_limited", "message": "Too many failed attempts for this account. "
@@ -144,6 +150,13 @@ def otp_verify(body: OtpVerifyIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect OTP")
     otp.used = True
     user = db.scalar(select(User).where(User.phone == phone))
+    if user and user.is_platform_admin:
+        # Manima admin accounts can open every gym, so an SMS code alone is never enough: password only.
+        db.commit()
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Use your password to sign in to this account")
+    if user and not user.is_active:
+        db.commit()
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Account disabled")
     members = list(db.scalars(select(Member).where(Member.phone == phone)))
     if not user:
         if not members:
@@ -174,7 +187,7 @@ def change_password(body: PasswordChangeIn, user: User = Depends(get_current_use
 def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
     """Send a 6-digit reset code to the account's email (or phone if it has no email).
     Always answers the same way so nobody can probe which accounts exist."""
-    enforce(f"pwd_forgot:id:{body.login.strip().lower()}", 3, 3600,
+    enforce(f"pwd_forgot:id:{_ident(body.login)}", 3, 3600,
             "Too many reset requests for this account. Try again in an hour.")
     s = get_settings()
     resp: dict = {"sent": True, "message": "If this account exists, a reset code has been sent."}

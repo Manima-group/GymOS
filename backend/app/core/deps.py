@@ -2,11 +2,12 @@
 from dataclasses import dataclass, field
 
 import jwt
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.audit import audit
 from app.core.db import get_db
 from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import forbidden, not_found
@@ -80,7 +81,8 @@ class TenantContext:
 
 
 def get_tenant(
-    x_org_id: int = Header(..., alias="X-Org-Id"),
+    request: Request,
+    x_org_id: int = Header(..., alias="X-Org-Id", ge=1, le=2_147_483_647),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> TenantContext:
@@ -99,6 +101,13 @@ def get_tenant(
     if not org_is_operational(org) and not user.is_platform_admin:
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
                             {"code": "org_suspended", "message": "Subscription inactive. Please renew."})
+    if imp and request.method not in ("GET", "HEAD", "OPTIONS"):
+        # every change Manima support makes inside a gym is written to the audit log, in its own
+        # transaction so it is kept even if the change itself fails
+        with Session(bind=db.get_bind()) as log_db:
+            audit(log_db, "support.write", user_id=user.id, org_id=org.id, entity="request",
+                  entity_id=f"{request.method} {request.url.path}")
+            log_db.commit()
     return TenantContext(db, user, org, role, branch_id, enabled_features(db, org), imp)
 
 
