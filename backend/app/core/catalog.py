@@ -27,15 +27,27 @@ FEATURES: dict[str, tuple[str, str]] = {
     "geofence": ("Geofenced check-in", "premium"),
     "white_label": ("White-label branding", "premium"),
     "ai": ("AI features (coming soon)", "ai"),
+    "member_import": ("Excel/CSV member import", "core"),
+    "upi_qr": ("UPI QR for dues (receipts & desk)", "payments"),
+    "whatsapp_click_to_chat": ("WhatsApp click-to-chat reminders", "engagement"),
+    "cash_summary": ("Daily cash summary per staff", "payments"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
-OPT_IN = ["online_payments"]
+OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
                        "auto-recorded with a receipt). The gym connects its keys in Settings → Integrations.",
+    "member_import": "Bring existing members in from Excel or CSV, with their current membership and amount "
+                     "paid. Shows a row-by-row check before importing.",
+    "upi_qr": "The gym adds its UPI ID once; receipts and the desk show a scan-to-pay QR for the exact due "
+              "amount. No gateway fees.",
+    "whatsapp_click_to_chat": "Daily lists of members to remind (expiring, expired, dues, birthdays, inactive) "
+                              "with one-tap WhatsApp links from the gym phone. No WhatsApp API needed.",
+    "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
+                    "for cash hand-over.",
 }
 
 _BASIC = ["members", "memberships", "attendance_qr", "payments", "invoices", "reminders_email", "member_app"]

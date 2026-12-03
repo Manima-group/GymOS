@@ -96,7 +96,8 @@ def record_payment(ctx: TenantContext, member: Member, sub: MemberSubscription |
 
 
 def post_payment(db: Session, org: Organization, features: set[str], user_id: int | None, member: Member,
-                 sub: MemberSubscription | None, body: PaymentIn, *, allow_overpay: bool = False) -> Payment:
+                 sub: MemberSubscription | None, body: PaymentIn, *, allow_overpay: bool = False,
+                 notify: bool = True) -> Payment:
     """Record a member payment: invoice number, GST split, membership paid amount, receipt message, audit.
     Used by the desk (record_payment) and by online payment webhooks (no logged-in user)."""
     if sub is not None and body.amount > sub.amount_due and not allow_overpay:
@@ -114,7 +115,7 @@ def post_payment(db: Session, org: Organization, features: set[str], user_id: in
     db.flush()
     channel = _notify_channel(features)
     recipient = member.email if channel == "email" else member.phone
-    if recipient:
+    if recipient and notify:
         queue(db, org_id=org.id, member_id=member.id, channel=channel, recipient=recipient,
               template="payment_receipt", payload={"amount": str(body.amount), "invoice_no": invoice_no, "gym": org.name},
               dedupe_key=f"receipt:{p.id}")
@@ -305,6 +306,8 @@ def receipt(payment_id: int, ctx: TenantContext = Depends(require("payments.read
            f"<td>₹{p.amount}</td></tr>" if sub else f"<tr><td>{e(p.notes or 'Payment')}</td><td>₹{p.amount}</td></tr>"
     gst = f"<p>GSTIN: {e(org.gstin)}</p>" if org.gstin else ""
     tax = f"<p>Includes GST ₹{p.tax_amount}</p>" if p.tax_amount else ""
+    from app.modules.desk_tools import receipt_upi_block  # local import: desk_tools imports billing
+    upi = receipt_upi_block(org, ctx.features, sub, p.invoice_no) if p.status != "void" else ""
     if p.status == "void":
         tax += f'<p class="void">VOID — {e(p.void_reason)}</p>'
     elif p.refunded_amount:
@@ -316,5 +319,5 @@ td:last-child{{text-align:right}}.muted{{color:#64748b}}.void{{color:#dc2626;fon
 <h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gst}
 <h3>Receipt {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} ({e(m.member_code)})
 <br>Phone: {e(m.phone)}</p><table>{rows}<tr><td><b>Total paid ({e(p.method.value.upper())})</b></td>
-<td><b>₹{p.amount}</b></td></tr></table>{tax}
+<td><b>₹{p.amount}</b></td></tr></table>{tax}{upi}
 <p class="muted">Powered by Gym-OS</p><button onclick="window.print()">Print / Save PDF</button></body></html>"""
