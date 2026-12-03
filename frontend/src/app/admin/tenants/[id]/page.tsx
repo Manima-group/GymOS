@@ -1,111 +1,105 @@
 "use client";
-import { useParams } from "next/navigation";
-import { useState } from "react";
-import { LogIn } from "lucide-react";
-import { PageHeader } from "@/components/shell";
-import { Badge, Button, Card, ErrorBox, Field, Input, Select, Spinner, Table, Td, cx, statusTone, useLoad, useSubmit } from "@/components/ui";
-import { api, auth, fmtDate, inr } from "@/lib/api";
+import Link from "next/link";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import {
+  ArrowLeft, CreditCard, GitBranch, History, LayoutGrid, LifeBuoy, Mail, MessageSquare, Phone, SlidersHorizontal, ToggleRight,
+} from "lucide-react";
+import { Avatar, Btn, Callout, PageSkeleton, Pill, StatusPill, Tabs, type TabDef } from "@/components/admin/kit";
+import { ErrorBox, useLoad } from "@/components/ui";
+import { api, fmtDate } from "@/lib/api";
+import {
+  ActivityTab, BillingTab, BranchesTab, FeaturesTab, LimitsTab, MessagesTab, PaymentDialog, SummaryTab, SupportTab,
+  type Detail, type Feature, type Plan,
+} from "./tabs";
 
-type F = { key: string; name: string; category: string; is_globally_enabled: boolean };
+const TABS: TabDef[] = [
+  { id: "summary", label: "Summary", icon: LayoutGrid },
+  { id: "billing", label: "Plan & billing", icon: CreditCard },
+  { id: "features", label: "Features", icon: ToggleRight },
+  { id: "limits", label: "Limits", icon: SlidersHorizontal },
+  { id: "messages", label: "Message credits", icon: MessageSquare },
+  { id: "branches", label: "Branches & staff", icon: GitBranch },
+  { id: "activity", label: "Activity", icon: History },
+  { id: "support", label: "Support access", icon: LifeBuoy },
+];
 
-export default function TenantDetail() {
+export default function GymPage() {
+  return <Suspense fallback={<PageSkeleton />}><Gym /></Suspense>;
+}
+
+function Gym() {
   const { id } = useParams<{ id: string }>();
-  const t = useLoad(() => api(`/platform/tenants/${id}`, { org: false }), [id]);
-  const features = useLoad(() => api("/platform/features", { org: false }));
-  const plans = useLoad(() => api("/platform/plans", { org: false }));
-  const act = useSubmit();
-  const [periods, setPeriods] = useState("1");
-  const [credits, setCredits] = useState({ credits: "500", amount: "299" });
+  const router = useRouter();
+  const sp = useSearchParams();
+  const tab = TABS.some((t) => t.id === sp.get("tab")) ? sp.get("tab")! : "summary";
+  const setTab = (t: string) => router.replace(`/admin/tenants/${id}${t === "summary" ? "" : `?tab=${t}`}`, { scroll: false });
+  const [paying, setPaying] = useState(false);
 
-  if (t.loading && !t.data) return <Spinner />;
+  const t = useLoad<Detail>(() => api(`/platform/tenants/${id}`, { org: false }), [id]);
+  const features = useLoad<Feature[]>(() => api("/platform/features", { org: false }));
+  const plans = useLoad<Plan[]>(() => api("/platform/plans", { org: false }));
+
+  if (t.loading && !t.data) return <PageSkeleton />;
   if (t.error) return <ErrorBox error={t.error} />;
-  const x = t.data;
-  const enabled = new Set<string>(x.features_enabled);
-  const inPlan = new Set<string>(x.plan_features);
-  const override = Object.fromEntries(x.overrides.map((o: { feature: string; enabled: boolean }) => [o.feature, o.enabled]));
-  const patch = (body: object) => act.run(async () => { await api(`/platform/tenants/${id}`, { org: false, method: "PATCH", body }); t.reload(); });
-  const toggle = (key: string, on: boolean) => act.run(async () => {
-    const back = on === inPlan.has(key);  // matches plan default => remove override
-    await api(`/platform/tenants/${id}/features/${key}`, { org: false, method: back ? "DELETE" : "PUT", body: back ? undefined : { enabled: on } });
-    t.reload();
-  });
-  const support = () => { auth.setOrg(x.id); window.location.href = "/app"; };
+  const x = t.data!;
+  const ctx = { x, reload: t.reload, features: features.data ?? [], plans: plans.data ?? [], setTab, openPayment: () => setPaying(true) };
+  const overrides = x.overrides.length;
+  const tabs = TABS.map((d) => d.id === "features" && overrides ? { ...d, badge: <Pill tone="orange">{overrides}</Pill> } : d);
 
   return (
     <>
-      <PageHeader title={x.name} subtitle={`${x.email ?? ""} • ${x.phone ?? ""} • since ${fmtDate(x.created_at)}`}
-        action={<Button variant="secondary" onClick={support}><LogIn className="h-4 w-4" />Open as support</Button>} />
-      <div className="mb-4"><ErrorBox error={act.error} /></div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Subscription">
-          <div className="space-y-4 text-sm">
-            <Field label="Plan">
-              <Select value={x.plan} onChange={(e) => patch({ plan_code: e.target.value })}>
-                {plans.data?.map((p: { code: string; name: string; price_monthly: number }) => <option key={p.code} value={p.code}>{p.name} — {inr(p.price_monthly)}/mo</option>)}
-              </Select>
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Billing"><Select value={x.billing_cycle} onChange={(e) => patch({ billing_cycle: e.target.value })}><option value="monthly">Monthly</option><option value="yearly">Yearly</option></Select></Field>
-              <Field label="Status"><Select value={x.status} onChange={(e) => patch({ status: e.target.value })}>{["trial", "active", "past_due", "suspended", "cancelled"].map((s) => <option key={s}>{s}</option>)}</Select></Field>
+      <Link href="/admin/tenants" className="adm-fade mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 transition hover:text-slate-900">
+        <ArrowLeft className="h-4 w-4" />All gyms
+      </Link>
+
+      <div className="adm-fade-up mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar name={x.name} size="lg" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">{x.name}</h1>
+              <StatusPill status={x.status} help />
+              <Pill tone="orange">{x.plan_name} plan</Pill>
             </div>
-            <div className="flex justify-between"><span className="text-slate-500">Trial ends</span>{fmtDate(x.trial_ends_at)}</div>
-            <div className="flex justify-between"><span className="text-slate-500">Paid until</span>{fmtDate(x.subscription_ends_at)}</div>
-            <div className="flex items-end gap-2 border-t border-slate-100 pt-4">
-              <Field label={x.billing_cycle === "yearly" ? "Years paid" : "Months paid"}><Input type="number" min={1} value={periods} onChange={(e) => setPeriods(e.target.value)} /></Field>
-              <Button loading={act.busy} onClick={() => act.run(async () => { await api(`/platform/tenants/${id}/payments`, { org: false, body: { periods: Number(periods) } }); t.reload(); })}>Record payment</Button>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+              {x.owner && <span>Owner: <b className="font-semibold text-slate-700">{x.owner.name}</b></span>}
+              {(x.owner?.phone ?? x.phone) && <a href={`tel:${x.owner?.phone ?? x.phone}`} className="inline-flex items-center gap-1 hover:text-brand-600"><Phone className="h-3.5 w-3.5" />{x.owner?.phone ?? x.phone}</a>}
+              {(x.owner?.email ?? x.email) && <a href={`mailto:${x.owner?.email ?? x.email}`} className="inline-flex items-center gap-1 hover:text-brand-600"><Mail className="h-3.5 w-3.5" />{x.owner?.email ?? x.email}</a>}
+              <span>On Gym-OS since {fmtDate(x.created_at)}</span>
             </div>
           </div>
-        </Card>
-        <Card title="Usage & limits">
-          <ul className="space-y-2 text-sm">
-            {Object.entries(x.limits as Record<string, number>).map(([k, v]) => (
-              <li key={k} className="flex justify-between"><span className="capitalize text-slate-500">{k.replaceAll("_", " ").replace("max ", "")}</span>
-                <span>{k in x.usage ? `${x.usage[k]} / ` : ""}{v < 0 ? "∞" : v}</span></li>
-            ))}
-            <li className="flex justify-between border-t border-slate-100 pt-2"><span className="text-slate-500">Message credits</span><b>{x.message_credits}</b></li>
-          </ul>
-          <div className="mt-4 flex items-end gap-2">
-            <Field label="Credits"><Input type="number" value={credits.credits} onChange={(e) => setCredits({ ...credits, credits: e.target.value })} /></Field>
-            <Field label="₹ received"><Input type="number" value={credits.amount} onChange={(e) => setCredits({ ...credits, amount: e.target.value })} /></Field>
-            <Button variant="secondary" onClick={() => act.run(async () => { await api(`/platform/tenants/${id}/credits`, { org: false, body: { credits: Number(credits.credits), amount: Number(credits.amount) } }); t.reload(); })}>Add</Button>
-          </div>
-          <div className="mt-4 flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => {
-              const v = prompt("Member limit override (-1 = unlimited, blank = plan default)");
-              if (v !== null) patch({ limit_overrides: v === "" ? {} : { ...x.limit_overrides, max_members: Number(v) } });
-            }}>Override member limit</Button>
-          </div>
-        </Card>
-        <Card title="Invoices (Manima)">
-          {x.invoices.length ? (
-            <ul className="space-y-2 text-sm">{x.invoices.map((i: { id: number; kind: string; amount: number; paid_at: string; period_end: string | null; credits: number }) => (
-              <li key={i.id} className="flex justify-between"><span>{fmtDate(i.paid_at)} • {i.kind === "credits" ? `${i.credits} credits` : `to ${fmtDate(i.period_end)}`}</span><b>{inr(i.amount)}</b></li>
-            ))}</ul>
-          ) : <p className="text-sm text-slate-500">No payments yet.</p>}
-        </Card>
-        <Card title="Features for this gym" className="lg:col-span-3">
-          <p className="mb-4 text-sm text-slate-500">Switch any feature on or off for this client. Changes that differ from the plan are marked <Badge tone="orange">override</Badge>.</p>
-          <Table head={["Feature", "Category", "In plan", "Enabled"]}>
-            {features.data?.map((f: F) => {
-              const on = enabled.has(f.key);
-              return (
-                <tr key={f.key}>
-                  <Td>{f.name} {f.key in override && <Badge tone="orange">override</Badge>} {!f.is_globally_enabled && <Badge tone="red">globally off</Badge>}</Td>
-                  <Td className="capitalize text-slate-500">{f.category}</Td>
-                  <Td>{inPlan.has(f.key) ? "Yes" : "—"}</Td>
-                  <Td>
-                    <button role="switch" aria-checked={on} aria-label={`Toggle ${f.name}`} disabled={act.busy} onClick={() => toggle(f.key, !on)}
-                      className={cx("relative h-6 w-11 rounded-full transition", on ? "bg-emerald-500" : "bg-slate-300")}>
-                      <span className={cx("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", on ? "left-5" : "left-0.5")} />
-                    </button>
-                  </Td>
-                </tr>
-              );
-            })}
-          </Table>
-        </Card>
+        </div>
+        <div className="flex gap-2">
+          <Btn variant="secondary" onClick={() => setTab("support")}><LifeBuoy className="h-4 w-4" />Open as support</Btn>
+          <Btn onClick={() => setPaying(true)}><CreditCard className="h-4 w-4" />Record payment</Btn>
+        </div>
       </div>
-      <p className="mt-6 text-xs text-slate-400">Status: <Badge tone={statusTone(x.status)}>{x.status}</Badge> • All admin actions are recorded in the audit log.</p>
+
+      {x.attention.length > 0 && (
+        <div className="adm-stagger mb-6 space-y-2">
+          {x.attention.map((a) => (
+            <Callout key={a.code} tone={a.level === "danger" ? "danger" : a.level === "warn" ? "warn" : "info"} title={a.text}
+              action={a.code.startsWith("limit") ? <Btn size="sm" variant="secondary" onClick={() => setTab("billing")}>Change plan</Btn>
+                : a.code === "low_credits" ? <Btn size="sm" variant="secondary" onClick={() => setTab("messages")}>Add credits</Btn>
+                : <Btn size="sm" variant="secondary" onClick={() => setPaying(true)}>Record payment</Btn>} />
+          ))}
+        </div>
+      )}
+
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      <div key={tab} className="adm-fade-up mt-6">
+        {tab === "summary" && <SummaryTab {...ctx} />}
+        {tab === "billing" && <BillingTab {...ctx} />}
+        {tab === "features" && <FeaturesTab {...ctx} />}
+        {tab === "limits" && <LimitsTab {...ctx} />}
+        {tab === "messages" && <MessagesTab {...ctx} />}
+        {tab === "branches" && <BranchesTab {...ctx} />}
+        {tab === "activity" && <ActivityTab {...ctx} />}
+        {tab === "support" && <SupportTab {...ctx} />}
+      </div>
+
+      <PaymentDialog open={paying} onClose={() => setPaying(false)} {...ctx} />
     </>
   );
 }

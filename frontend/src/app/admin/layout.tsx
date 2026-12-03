@@ -1,16 +1,16 @@
-"use client";
-import { Building2, Gauge, Layers, ScrollText, ToggleRight } from "lucide-react";
-import { Shell, type NavItem } from "@/components/shell";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import { AdminShell } from "@/components/admin/shell";
 import { SessionProvider } from "@/lib/session";
+import "./admin.css";
 
-const NAV: NavItem[] = [
-  { href: "/admin", label: "Overview", icon: Gauge },
-  { href: "/admin/tenants", label: "Gyms (tenants)", icon: Building2 },
-  { href: "/admin/plans", label: "Plans & pricing", icon: Layers },
-  { href: "/admin/features", label: "Feature switches", icon: ToggleRight },
-  { href: "/admin/audit", label: "Audit log", icon: ScrollText },
-];
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap", weight: ["400", "500", "600", "700", "800"] });
+
+export const metadata = { title: "Manima control room · Gym-OS" };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <SessionProvider require="admin"><Shell nav={NAV} title="Manima Super Admin">{children}</Shell></SessionProvider>;
+  return (
+    <div className={`${jakarta.className} adm-root text-slate-900 antialiased`}>
+      <SessionProvider require="admin"><AdminShell>{children}</AdminShell></SessionProvider>
+    </div>
+  );
 }
