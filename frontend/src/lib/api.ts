@@ -93,3 +93,32 @@ export async function openAuthed(path: string, download?: string) {
   }
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/** Upload a file (multipart) to an authenticated endpoint, e.g. Excel member import. */
+export async function upload<T = any>(path: string, file: File, params?: Record<string, unknown>): Promise<T> {
+  const fd = new FormData();
+  fd.append("file", file);
+  const headers: Record<string, string> = {};
+  if (auth.token) headers.Authorization = `Bearer ${auth.token}`;
+  if (auth.orgId) headers["X-Org-Id"] = auth.orgId;
+  const qs = params ? "?" + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString() : "";
+  const r = await fetch(`${API_URL}${path}${qs}`, { method: "POST", headers, body: fd });
+  if (!r.ok) {
+    let detail: unknown = r.statusText;
+    try { detail = (await r.json()).detail; } catch { /* non-json */ }
+    throw new ApiError(r.status, detail);
+  }
+  return r.json();
+}
+
+/** Optional features Manima can switch on per gym. Shown in Settings so owners know what exists. */
+export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
+  { key: "online_payments", name: "Online payments", what: "Send members a payment link (UPI, cards, net banking) through your own Razorpay account." },
+  { key: "member_import", name: "Import members from Excel", what: "Bring your existing members in from an Excel or CSV file, with their current plan." },
+  { key: "upi_qr", name: "UPI QR for dues", what: "Receipts and the desk show a scan-to-pay QR for the exact amount due." },
+  { key: "whatsapp_click_to_chat", name: "WhatsApp reminder lists", what: "Daily lists of who to remind, with one tap to open WhatsApp with the message ready." },
+  { key: "cash_summary", name: "Daily cash summary", what: "End-of-day money collected by each staff member and payment method." },
+  { key: "expenses", name: "Expenses & profit", what: "Record rent, salaries and bills, and see monthly profit." },
+  { key: "reports_advanced", name: "Advanced reports", what: "Revenue trends, renewal rate, sales by plan and attendance reports." },
+  { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
+];

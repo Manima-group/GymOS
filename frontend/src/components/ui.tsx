@@ -61,12 +61,14 @@ export function Field({ label, hint, children, optional }: { label: string; hint
   );
 }
 
-const inputCls = "w-full rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-soft ring-1 ring-inset ring-slate-200 transition placeholder:text-slate-400 hover:ring-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-500";
+/** Callers may pass their own width (w-40, w-56…); then the default full width is dropped. */
+const width = (c?: string) => (c && /(^|\s)(w-|max-w-|min-w-)/.test(c) ? "" : "w-full");
+const inputCls = "rounded-xl border-0 bg-white px-3.5 py-2.5 text-[15px] text-slate-900 shadow-soft ring-1 ring-inset ring-slate-200 transition placeholder:text-slate-400 hover:ring-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-500";
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(p, ref) {
-  return <input ref={ref} {...p} className={cx(inputCls, "h-11", p.className)} />;
+  return <input ref={ref} {...p} className={cx(inputCls, width(p.className), "h-11", p.className)} />;
 });
-export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, "h-11 pr-8", p.className)} />;
-export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={cx(inputCls, p.className)} />;
+export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, width(p.className), "h-11 pr-8", p.className)} />;
+export const Textarea = (p: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea rows={3} {...p} className={cx(inputCls, "w-full", p.className)} />;
 
 /** Input with a fixed prefix such as ₹ or +91. */
 export function AffixInput({ prefix, suffix, ...p }: InputHTMLAttributes<HTMLInputElement> & { prefix?: ReactNode; suffix?: ReactNode }) {
