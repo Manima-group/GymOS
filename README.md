@@ -13,6 +13,7 @@ Powered by **Manima AI Tech Solutions**. FastAPI + PostgreSQL backend, Next.js f
 | Members, membership plans, renewals, freeze/unfreeze, partial payments & dues | ✅ |
 | Payments with per-gym invoice numbers, GST-inclusive tax, printable receipts, CSV export | ✅ |
 | Check-in: member QR (phone OTP login), manual desk check-in, staff attendance | ✅ |
+| Secure QR check-in: printed poster + phone location checked on the server (radius, opening hours, one check-in per gap), every attempt logged without storing coordinates, **Check-in review** screen + Excel, Monday owner digest. See [docs/SECURE_CHECKIN.md](docs/SECURE_CHECKIN.md) | ✅ |
 | Reminders: renewal (7/3/1 days), expired, dues, birthday, inactive, owner evening summary, SaaS trial/renewal/suspension | ✅ (providers = `log` until credentials are added) |
 | Leads CRM (QR enquiry → trial → convert to member) | ✅ |
 | Member PWA (`/me`): membership card, visits, payments | ✅ |

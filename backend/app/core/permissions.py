@@ -9,6 +9,7 @@ ROLE_PERMISSIONS: dict[StaffRole, set[str]] = {
         "subscriptions.write", "attendance.read", "attendance.write", "payments.read", "payments.write",
         "payments.void", "staff.read", "reports.read", "leads.read", "leads.write", "expenses.write",
         "pt.write", "classes.write", "workouts.write", "pos.sell", "pos.manage",
+        "branches.checkin_settings", "checkins.review",
     },
     StaffRole.front_desk: {
         "branches.read", "members.read", "members.write", "plans.read", "subscriptions.write",

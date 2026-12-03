@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, case,
+    JSON, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, case,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -14,6 +14,12 @@ from app.core.db import Base, TimestampMixin, utcnow
 
 class Branch(Base, TimestampMixin):
     __tablename__ = "branches"
+    __table_args__ = (
+        CheckConstraint("checkin_radius_m BETWEEN 50 AND 1000", name="ck_branch_checkin_radius"),
+        CheckConstraint("checkin_min_gap_hours BETWEEN 1 AND 24", name="ck_branch_checkin_gap"),
+        CheckConstraint("latitude IS NULL OR latitude BETWEEN -90 AND 90", name="ck_branch_lat"),
+        CheckConstraint("longitude IS NULL OR longitude BETWEEN -180 AND 180", name="ck_branch_lng"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(160))
@@ -23,7 +29,12 @@ class Branch(Base, TimestampMixin):
     phone: Mapped[str | None] = mapped_column(String(20))
     latitude: Mapped[float | None] = mapped_column()
     longitude: Mapped[float | None] = mapped_column()
-    geofence_meters: Mapped[int] = mapped_column(Integer, default=150)
+    # Check-in rules (see app/core/checkin.py). No coordinates = location check off for this branch.
+    checkin_radius_m: Mapped[int] = mapped_column(Integer, default=150, server_default="150")
+    checkin_min_gap_hours: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
+    checkin_location_required: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # {"slots": [["05:00", "11:00"], ["16:00", "22:00"]], "closed_days": [6]} (0 = Monday). NULL = not set.
+    opening_hours: Mapped[dict | None] = mapped_column(JSON)
     qr_secret: Mapped[str] = mapped_column(String(64))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
@@ -159,7 +170,35 @@ class Attendance(Base):
     staff_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     check_in_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     check_out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    method: Mapped[str] = mapped_column(String(20), default="qr")  # qr | qr_rotating | manual
+    # the check-in's source: qr_location (member phone, server-checked) | manual (desk) | qr | qr_rotating (older rows)
+    method: Mapped[str] = mapped_column(String(20), default="qr")
+    recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))  # desk staff
+    flags: Mapped[list | None] = mapped_column(JSON)  # suspicious-but-allowed marks, e.g. ["near_edge"]
+
+
+class CheckinAttempt(Base):
+    """Every member check-in try, accepted or refused, for the owner's Check-in review.
+
+    Privacy (DPDP): the phone's latitude/longitude are never stored, only the distance to the branch and the
+    accuracy the phone reported."""
+    __tablename__ = "checkin_attempts"
+    __table_args__ = (Index("ix_checkin_attempt_org_time", "org_id", "created_at"),
+                      Index("ix_checkin_attempt_member_time", "member_id", "created_at"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    attendance_id: Mapped[int | None] = mapped_column(ForeignKey("attendance.id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(String(20), default="qr_location")  # qr_location | manual
+    status: Mapped[str] = mapped_column(String(10))  # accepted | refused
+    reason: Mapped[str | None] = mapped_column(String(30))  # refusal reason code, e.g. too_far
+    distance_m: Mapped[int | None] = mapped_column(Integer)
+    accuracy_m: Mapped[int | None] = mapped_column(Integer)
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Lead(Base, TimestampMixin):

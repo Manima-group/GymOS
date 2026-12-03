@@ -5,9 +5,10 @@ import qrcode
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from PIL import Image, ImageDraw, ImageFont
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 from sqlalchemy import select
 
+from app.core import checkin
 from app.core.codes import next_staff_code, staff_display_id
 from app.core.audit import audit
 from app.core.config import get_settings
@@ -27,9 +28,9 @@ class BranchIn(BaseModel):
     area: str = Field(min_length=2, max_length=120)
     address: str = ""
     phone: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
-    geofence_meters: int = Field(150, ge=30, le=2000)
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    checkin_radius_m: int = Field(checkin.RADIUS_DEFAULT, ge=checkin.RADIUS_MIN, le=checkin.RADIUS_MAX)
 
 
 class BranchPatch(BaseModel):
@@ -37,15 +38,43 @@ class BranchPatch(BaseModel):
     area: str | None = None
     address: str | None = None
     phone: str | None = None
-    latitude: float | None = None
-    longitude: float | None = None
-    geofence_meters: int | None = Field(None, ge=30, le=2000)
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    checkin_radius_m: int | None = Field(None, ge=checkin.RADIUS_MIN, le=checkin.RADIUS_MAX)
     is_active: bool | None = None
+
+
+class OpeningHours(BaseModel):
+    slots: list[list[str]] = Field(min_length=1, max_length=3)
+    closed_days: list[int] = Field(default_factory=list, max_length=7)
+
+
+class CheckinSettingsIn(BaseModel):
+    """Owner / manager: where the branch is and how strict check-in is. All limits are checked here (422)."""
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    checkin_radius_m: int = Field(checkin.RADIUS_DEFAULT, ge=checkin.RADIUS_MIN, le=checkin.RADIUS_MAX)
+    checkin_min_gap_hours: int = Field(checkin.GAP_DEFAULT, ge=checkin.GAP_MIN, le=checkin.GAP_MAX)
+    checkin_location_required: bool = True
+    opening_hours: OpeningHours | None = None
+
+    @model_validator(mode="after")
+    def _check(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Enter both latitude and longitude, or leave both empty")
+        if self.latitude == 0 and self.longitude == 0:
+            raise ValueError("0, 0 is in the sea. Use your branch's real location")
+        if self.opening_hours is not None:
+            checkin.validate_hours(self.opening_hours.model_dump())
+        return self
 
 
 def branch_out(b: Branch) -> dict:
     return {"id": b.id, "name": b.name, "area": b.area, "code": b.code, "address": b.address, "phone": b.phone,
-            "latitude": b.latitude, "longitude": b.longitude, "geofence_meters": b.geofence_meters,
+            "latitude": b.latitude, "longitude": b.longitude, "checkin_radius_m": b.checkin_radius_m,
+            "checkin_min_gap_hours": b.checkin_min_gap_hours, "checkin_location_required": b.checkin_location_required,
+            "opening_hours": b.opening_hours, "opening_hours_text": checkin.hours_text(b.opening_hours),
+            "has_location": b.latitude is not None and b.longitude is not None,
             "is_active": b.is_active, "checkin_url": f"{get_settings().public_base_url}/c/{b.code}"}
 
 
@@ -60,7 +89,7 @@ def list_branches(ctx: TenantContext = Depends(require("branches.read"))):
 def add_branch(body: BranchIn, ctx: TenantContext = Depends(require("branches.write"))):
     check_limit(ctx.db, ctx.org, "max_branches")
     b = create_branch(ctx.db, ctx.org, body.name, body.area, body.address, body.phone)
-    b.latitude, b.longitude, b.geofence_meters = body.latitude, body.longitude, body.geofence_meters
+    b.latitude, b.longitude, b.checkin_radius_m = body.latitude, body.longitude, body.checkin_radius_m
     if ctx.org.type == OrgType.single:
         ctx.org.type = OrgType.multi  # second branch => multi-branch owner
     audit(ctx.db, "branch.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="branch", entity_id=b.id)
@@ -73,6 +102,23 @@ def edit_branch(branch_id: int, body: BranchPatch, ctx: TenantContext = Depends(
     b = ctx.owned(Branch, branch_id)
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(b, k, v)
+    ctx.db.commit()
+    return branch_out(b)
+
+
+@router.put("/branches/{branch_id}/checkin-settings")
+def checkin_settings(branch_id: int, body: CheckinSettingsIn,
+                     ctx: TenantContext = Depends(require("branches.checkin_settings"))):
+    """Check-in location, radius, minimum gap and opening hours. Owner, or a manager of this branch."""
+    b = ctx.owned(Branch, branch_id)
+    before = {"lat": b.latitude, "lng": b.longitude, "radius": b.checkin_radius_m, "gap": b.checkin_min_gap_hours,
+              "required": b.checkin_location_required, "hours": b.opening_hours}
+    b.latitude, b.longitude = body.latitude, body.longitude
+    b.checkin_radius_m, b.checkin_min_gap_hours = body.checkin_radius_m, body.checkin_min_gap_hours
+    b.checkin_location_required = body.checkin_location_required
+    b.opening_hours = checkin.validate_hours(body.opening_hours.model_dump()) if body.opening_hours else None
+    audit(ctx.db, "branch.checkin_settings", user_id=ctx.user.id, org_id=ctx.org_id, entity="branch", entity_id=b.id,
+          before={k: str(v) for k, v in before.items()})
     ctx.db.commit()
     return branch_out(b)
 

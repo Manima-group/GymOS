@@ -37,6 +37,7 @@ TEMPLATES = {
     "payment_link": "Hi {name}, pay ₹{amount} for your {gym} membership online: {url}",
     "payment_receipt": "Payment received: ₹{amount} (Invoice {invoice_no}) at {gym}. Thank you!",
     "owner_daily_summary": "{gym} today: {checkins} check-ins, ₹{revenue} collected, {expiring} memberships expiring in 7 days.",
+    "owner_checkin_digest": "{gym} check-ins. {summary}. Review them here: {url}",
     "saas_renewal_due": "Your Gym-OS {plan} subscription for {gym} renews on {date}. Amount ₹{amount}.",
     "saas_suspended": "Your Gym-OS subscription for {gym} is suspended due to non-payment. Renew to restore access.",
 }
