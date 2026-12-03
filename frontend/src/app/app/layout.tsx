@@ -1,6 +1,6 @@
 "use client";
 import {
-  BarChart3, Building2, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, UserPlus, Users, UsersRound,
+  BarChart3, Building2, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, UserPlus, Users, UsersRound,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   { href: "/app/members", label: "Members", icon: Users, feature: "members", group: "Daily work", needsLive: true, hint: "Add, renew and find members" },
   { href: "/app/reports", label: "Renewals due", icon: BarChart3, roles: ["owner", "manager", "front_desk"], group: "Daily work", needsLive: true, hint: "Memberships ending soon" },
   { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
+  { href: "/app/expenses", label: "Expenses & profit", icon: PiggyBank, feature: "expenses", optional: true, roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
   { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], group: "Grow", needsLive: true, hint: "People interested in joining" },
   { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"], group: "Your gym" },
   { href: "/app/branches", label: "Branches & QR", icon: Building2, group: "Your gym" },

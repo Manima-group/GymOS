@@ -1,7 +1,8 @@
 "use client";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { CalendarCheck, Pause, Play, Plus, Receipt, Wallet } from "lucide-react";
+import { CalendarCheck, Link2, MessageCircle, Pause, Play, Plus, Receipt, Wallet } from "lucide-react";
+import { toast } from "@/components/toast";
 import { PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, Table, Td, statusTone, useLoad, useSubmit } from "@/components/ui";
 import { SubBadge, type Sub } from "@/components/members";
@@ -28,7 +29,12 @@ export default function MemberDetail() {
   return (
     <>
       <PageHeader title={x.full_name} subtitle={`${x.member_code} • ${x.phone}${x.email ? " • " + x.email : ""}`}
-        action={<div className="flex gap-2">
+        action={<div className="flex flex-wrap gap-2">
+          {has("whatsapp_click_to_chat") && (
+            <Button variant="secondary" onClick={() => act.run(async () => { const r = await api(`/members/${x.id}/whatsapp`); window.open(r.whatsapp_url, "_blank", "noopener"); })}>
+              <MessageCircle className="h-4 w-4 text-emerald-600" />WhatsApp
+            </Button>
+          )}
           <Button variant="secondary" onClick={() => act.run(async () => { await api("/attendance/checkin", { body: { member_id: x.id } }); m.reload(); })}>
             <CalendarCheck className="h-4 w-4" />Check in
           </Button>
@@ -50,6 +56,13 @@ export default function MemberDetail() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {cur.amount_due > 0 && <Button size="sm" onClick={() => setPayFor(cur)}><Wallet className="h-4 w-4" />Collect {inr(cur.amount_due)}</Button>}
+                {cur.amount_due > 0 && has("online_payments") && (
+                  <Button size="sm" variant="secondary" loading={act.busy} onClick={() => act.run(async () => {
+                    const l = await api(`/subscriptions/${cur.id}/payment-link`, { body: { send: true } });
+                    await navigator.clipboard?.writeText(l.short_url).catch(() => {});
+                    toast.success("Payment link sent", "Sent to the member. The link is also copied, so you can paste it anywhere.");
+                  })}><Link2 className="h-4 w-4" />Send payment link</Button>
+                )}
                 {has("membership_freeze") && cur.status === "active" && <Button size="sm" variant="secondary" onClick={() => action(`/subscriptions/${cur.id}/freeze`)}><Pause className="h-4 w-4" />Freeze</Button>}
                 {cur.status === "frozen" && <Button size="sm" variant="secondary" onClick={() => action(`/subscriptions/${cur.id}/unfreeze`)}><Play className="h-4 w-4" />Unfreeze</Button>}
               </div>

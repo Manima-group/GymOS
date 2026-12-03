@@ -42,6 +42,7 @@ export default function Login() {
               </button>
             </div>
           </Field>
+          <div className="-mt-2 flex justify-end"><Link href="/forgot" className="text-sm font-semibold text-brand-600 hover:text-brand-700">Forgot password?</Link></div>
           <ErrorBox error={error} />
           <Button className="w-full" size="lg" loading={busy}>Log in <ArrowRight className="h-4 w-4" /></Button>
         </form>

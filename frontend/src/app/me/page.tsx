@@ -4,11 +4,13 @@ import { CalendarCheck, LogOut, QrCode, Receipt } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { FadeIn, ProgressRing, Stagger, StaggerItem } from "@/components/motion";
 import { OtpLogin } from "@/components/otp-login";
-import { Badge, Card, Empty, Spinner, useLoad } from "@/components/ui";
+import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/components/ui";
+import { toast } from "@/components/toast";
 import { api, auth, fmtDate, inr } from "@/lib/api";
 
 type Gym = { member_id: number; member_code: string; gym: string; home_branch: { name: string; area: string; code: string };
-  subscription: { plan_name: string; end_date: string; days_left: number; amount_due: number; status: string } | null;
+  pay_online?: boolean;
+  subscription: { id: number; plan_name: string; end_date: string; days_left: number; amount_due: number; status: string } | null;
   payments: { invoice_no: string; amount: number; paid_at: string }[]; recent_visits: string[] };
 
 export default function MemberHome() {
@@ -50,7 +52,12 @@ export default function MemberHome() {
                 {s ? <Badge tone={s.days_left < 0 ? "red" : s.days_left <= 7 ? "amber" : "green"}>{s.status === "frozen" ? "Frozen" : s.days_left < 0 ? "Expired" : `${s.days_left} days left`}</Badge> : <Badge>No plan</Badge>}
               </div>
               {s && <div className="mt-3 text-sm opacity-90">{s.plan_name} • valid till {fmtDate(s.end_date)}</div>}
-              {s && s.amount_due > 0 && <div className="mt-2 text-sm text-amber-300">Pending: {inr(s.amount_due)}</div>}
+              {s && s.amount_due > 0 && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-white/10 p-3">
+                  <span className="text-sm text-amber-200">Pending: <b className="text-white">{inr(s.amount_due)}</b></span>
+                  {g.pay_online && <PayNow subId={s.id} />}
+                </div>
+              )}
               </div>
             </div>
             </StaggerItem>
@@ -77,5 +84,15 @@ export default function MemberHome() {
       })}
     </div>
     </div>
+  );
+}
+
+function PayNow({ subId }: { subId: number }) {
+  const { busy, run } = useSubmit();
+  return (
+    <Button size="sm" loading={busy} onClick={() => run(async () => {
+      try { const l = await api(`/me/subscriptions/${subId}/pay`, { method: "POST", org: false }); window.location.href = l.short_url; }
+      catch (e) { toast.error("Couldn't open payment", (e as Error).message); }
+    })}>Pay now</Button>
   );
 }

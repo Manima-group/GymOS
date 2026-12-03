@@ -176,7 +176,8 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
     out = []
     for m in db.scalars(select(Member).where(Member.user_id == user.id)):
         org = db.get(Organization, m.org_id)
-        if "member_app" not in enabled_features(db, org):
+        feats = enabled_features(db, org)
+        if "member_app" not in feats:
             continue
         branch = db.get(Branch, m.home_branch_id)
         sub = current_subscription(db, m.id)
@@ -187,6 +188,8 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
             "member_id": m.id, "member_code": m.member_code, "gym": org.name, "org_id": org.id,
             "home_branch": {"name": branch.name, "area": branch.area, "code": branch.code},
             "subscription": sub_out(sub),
+            # member app shows "Pay now" only when the gym has online payments switched on and Razorpay connected
+            "pay_online": "online_payments" in feats and bool((org.integrations or {}).get("razorpay")),
             "payments": [{"invoice_no": p.invoice_no, "amount": p.amount, "paid_at": p.paid_at,
                           "refunded_amount": p.refunded_amount} for p in pays],
             "recent_visits": list(visits),
