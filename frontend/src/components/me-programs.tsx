@@ -44,7 +44,7 @@ function ClassRow({ c, onChange }: { c: MyClass; onChange: () => void }) {
   const mine = c.my_booking === "booked" || c.my_booking === "waitlisted";
   return (
     <motion.li layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-center text-[11px] font-bold leading-tight shadow-soft">{fmtTime(c.starts_at)}</div>
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-center text-xs font-bold leading-tight shadow-soft">{fmtTime(c.starts_at)}</div>
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold">{c.name}</div>
         <div className="truncate text-xs text-slate-500">{c.duration_minutes} min{c.trainer_name ? ` · ${c.trainer_name}` : ""} · {c.spots_left ? `${c.spots_left} seats left` : "Full"}</div>

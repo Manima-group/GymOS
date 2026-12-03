@@ -48,7 +48,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </span>
         <span>
           <span className="block text-[15px] font-extrabold tracking-tight text-white">Gym-OS</span>
-          <span className="block text-[11px] font-medium text-slate-400">Manima control room</span>
+          <span className="block text-xs font-medium text-slate-400">Manima control room</span>
         </span>
       </Link>
       <div className="space-y-1">
@@ -76,7 +76,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <LogOut className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-3 text-[11px] text-slate-500">Manima AI Tech Solutions</div>
+        <div className="px-3 text-xs text-slate-500">Manima AI Tech Solutions</div>
       </div>
     </nav>
   );
@@ -101,7 +101,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a gym"
                 placeholder="Find a gym by name, phone or email"
                 className="w-full rounded-xl border-0 bg-white py-2.5 pl-10 pr-14 text-sm shadow-sm ring-1 ring-inset ring-slate-200 transition placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 sm:block">Ctrl K</kbd>
+              <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-semibold text-slate-400 sm:block">Ctrl K</kbd>
             </form>
           </div>
         </header>

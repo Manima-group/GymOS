@@ -138,7 +138,7 @@ function StepPill({ s, n, active, onClick }: { s: SetupStep; n: number; active: 
           </AnimatePresence>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">Step {n}{!s.required && " · optional"}</span>
+          <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">Step {n}{!s.required && " · optional"}</span>
           <span className={cx("block truncate text-sm font-semibold", s.done ? "text-slate-500" : "text-slate-800")}>{s.title}</span>
         </span>
         <ChevronRight className={cx("h-4 w-4 text-slate-300 transition", active && "translate-x-0.5 text-brand-500")} />
@@ -397,9 +397,9 @@ function QrStep({ onDone, onDownloaded, done }: { onDone: (s: Setup) => void; on
         <div className="relative mx-auto w-full max-w-[220px]">
           <motion.div initial={{ rotate: -4, y: 10, opacity: 0 }} animate={{ rotate: -2, y: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 200, damping: 18 }}
             className="aspect-[1/1.41] overflow-hidden rounded-2xl bg-white shadow-lift ring-1 ring-slate-200">
-            <div className="bg-ink px-3 py-4 text-center text-white"><div className="truncate text-sm font-bold">Your gym</div><div className="text-[10px] opacity-70">Branch • Area</div></div>
+            <div className="bg-ink px-3 py-4 text-center text-white"><div className="truncate text-sm font-bold">Your gym</div><div className="text-xs opacity-70">Branch • Area</div></div>
             <div className="grid place-items-center p-4"><QrCode className="h-24 w-24 text-slate-900" strokeWidth={1.2} /></div>
-            <div className="text-center text-[11px] font-bold tracking-wide">SCAN TO CHECK IN</div>
+            <div className="text-center text-xs font-bold tracking-wide">SCAN TO CHECK IN</div>
           </motion.div>
         </div>
         <div className="space-y-3 text-[15px] text-slate-600">
