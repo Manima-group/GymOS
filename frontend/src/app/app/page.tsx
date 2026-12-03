@@ -116,7 +116,7 @@ export default function Dashboard() {
                   return (
                     <div key={h} className="flex flex-1 flex-col items-center gap-1">
                       <motion.div title={`${h}:00 — ${c} check-ins`} className="w-full rounded-t-md bg-ink" initial={{ height: 0 }} animate={{ height: `${(c / maxHour) * 96}px` }} transition={{ duration: 0.6, delay: h * 0.02 }} />
-                      <span className="text-[10px] text-slate-400">{h % 3 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : ""}</span>
+                      <span className="text-xs text-slate-400">{h % 3 === 0 ? (h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`) : ""}</span>
                     </div>
                   );
                 })}

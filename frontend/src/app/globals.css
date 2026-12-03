@@ -18,6 +18,14 @@
   --color-ink-2: #121a2b;
   --color-ink-3: #1c2740;
 
+  /* Type scale: a little larger than Tailwind's default so small text stays readable on phones and laptops. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.4rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6rem;
+
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-display: var(--font-display-face), var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
@@ -45,6 +53,14 @@ h1, h2, h3, .font-display {
 }
 
 ::selection { @apply bg-brand-200 text-brand-800; }
+
+/* Staff/admin sidebar: deep midnight navy with a faint blue glow at the top. */
+.sidebar-blue {
+  background:
+    radial-gradient(110% 45% at 0% 0%, rgb(59 130 246 / 0.16), transparent 65%),
+    linear-gradient(180deg, #0f1b33 0%, #0c1529 55%, #0a1122 100%);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06);
+}
 
 /* Soft dotted backdrop used on auth pages and the setup wizard. */
 .bg-grid {

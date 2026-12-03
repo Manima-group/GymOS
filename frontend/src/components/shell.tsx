@@ -40,9 +40,9 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       <Logo href="/app" tone="light" className="mb-6 px-2" />
       {notLive && setup && (
         <Link href="/app/setup" onClick={() => setOpen(false)}
-          className="group mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-500/20 to-brand-500/5 p-3 ring-1 ring-brand-500/30 transition hover:ring-brand-400/60">
+          className="group mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-500/30 to-brand-500/10 p-3 ring-1 ring-brand-300/40 transition hover:ring-brand-400/60">
           <ProgressRing value={setup.done / Math.max(1, setup.total)} size={44} stroke={5} className="text-brand-400">
-            <span className="text-[11px] font-bold text-white">{setup.done}/{setup.total}</span>
+            <span className="text-xs font-bold text-white">{setup.done}/{setup.total}</span>
           </ProgressRing>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-white">Finish setup</div>
@@ -55,20 +55,21 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       <div className="space-y-5">
         {Object.entries(groups).map(([g, items]) => (
           <div key={g}>
-            {g && <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{g}</div>}
+            {g && <div className="mb-1.5 px-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">{g}</div>}
             <div className="space-y-0.5">
               {items.map((n) => {
                 const planLocked = n.feature && !has(n.feature);
                 const setupLocked = n.needsLive && notLive;
                 const active = n.href === path || (n.href !== "/app" && n.href !== "/admin" && path.startsWith(n.href));
                 return (
-                  <Link key={n.href} href={n.href} onClick={() => setOpen(false)} title={n.hint}
-                    className={cx("relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                      active ? "text-white" : "text-slate-400 hover:bg-white/5 hover:text-white", setupLocked && !active && "opacity-60")}>
-                    {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-white/10 ring-1 ring-white/10" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-                    <n.icon className={cx("relative h-[18px] w-[18px]", active && "text-brand-400")} />
+                  <Link key={n.href} href={n.href} onClick={() => setOpen(false)} title={n.hint} aria-current={active ? "page" : undefined}
+                    className={cx("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-all duration-200",
+                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+                      active ? "font-semibold text-white" : "text-slate-300 hover:bg-white/[0.06] hover:text-white", setupLocked && !active && "opacity-60")}>
+                    {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-gradient-to-r from-white/[0.14] to-white/[0.04] ring-1 ring-inset ring-white/10 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-400" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                    <n.icon className={cx("relative h-[18px] w-[18px] shrink-0 transition-colors", active ? "text-brand-400" : "text-slate-400 group-hover:text-slate-100")} />
                     <span className="relative flex-1">{n.label}</span>
-                    {(planLocked || setupLocked) && <Lock className="relative h-3.5 w-3.5 text-slate-500" aria-label={setupLocked ? "Opens after setup" : "Upgrade to unlock"} />}
+                    {(planLocked || setupLocked) && <Lock className={cx("relative h-3.5 w-3.5", active ? "text-slate-300" : "text-slate-500")} aria-label={setupLocked ? "Opens after setup" : "Upgrade to unlock"} />}
                   </Link>
                 );
               })}
@@ -78,8 +79,8 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       </div>
       <div className="mt-auto space-y-3 pt-6">
         {extra}
-        <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-slate-600 to-slate-800 text-sm font-bold text-white">
+        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-3 ring-1 ring-white/[0.08]">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-sm font-bold text-white">
             {(me?.full_name ?? "?").slice(0, 1).toUpperCase()}
           </span>
           <button type="button" onClick={() => { setIdOpen(true); setOpen(false); }} title="Show my staff ID card" className="group min-w-0 flex-1 text-left">
@@ -93,19 +94,19 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
             <LogOut className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-2 text-[11px] text-slate-600">Powered by Manima AI Tech Solutions</div>
+        <div className="px-2 text-xs text-slate-500">Powered by Manima AI Tech Solutions</div>
       </div>
     </nav>
   );
 
   return (
     <div className="min-h-screen lg:pl-72">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 bg-ink lg:block">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 sidebar-blue lg:block">{sidebar}</aside>
       <AnimatePresence>
         {open && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <motion.div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
-            <motion.aside className="absolute inset-y-0 left-0 w-72 bg-ink shadow-2xl" initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }}
+            <motion.aside className="sidebar-blue absolute inset-y-0 left-0 w-72 shadow-2xl" initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }}
               transition={{ type: "spring", stiffness: 400, damping: 40 }}>{sidebar}</motion.aside>
           </div>
         )}

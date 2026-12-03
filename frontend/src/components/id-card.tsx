@@ -45,9 +45,9 @@ export function StaffIdCard({ org, name }: { org: StaffOrg; name: string }) {
           <GymMark name={org.name} logoUrl={org.logo_url} className="h-9 w-9 rounded-xl text-sm" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-bold">{org.name}</div>
-            <div className="font-mono text-[11px] tracking-[0.18em] text-brand-300">{org.gym_code}</div>
+            <div className="font-mono text-xs tracking-[0.18em] text-brand-300">{org.gym_code}</div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-200 ring-1 ring-white/10">
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-200 ring-1 ring-white/10">
             <ShieldCheck className="h-3 w-3 text-brand-300" />Staff
           </span>
         </div>
@@ -59,7 +59,7 @@ export function StaffIdCard({ org, name }: { org: StaffOrg; name: string }) {
           </div>
           <div className="mt-3 flex items-end justify-between gap-2 border-t border-white/10 pt-3">
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Staff ID</div>
+              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Staff ID</div>
               <div className="font-mono text-base font-bold tracking-wider">{org.staff_id ?? "Manima support"}</div>
             </div>
             {org.staff_id && <CopyId value={org.staff_id} />}

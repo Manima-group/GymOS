@@ -32,7 +32,7 @@ function OrgSwitcher() {
   const { me, org, switchOrg } = useSession();
   if (!org) return null;
   return (
-    <div className="space-y-2 rounded-2xl bg-white/5 p-3 ring-1 ring-white/5">
+    <div className="space-y-2 rounded-2xl bg-white/[0.05] p-3 ring-1 ring-white/[0.08]">
       {me && me.staff_of.length > 1 && (
         <Select aria-label="Switch gym" value={org.org_id} onChange={(e) => { switchOrg(Number(e.target.value)); location.href = "/app"; }}
           className="h-9 bg-white/10 text-white ring-white/10">
