@@ -17,7 +17,7 @@ from app.core.security import (
     create_access_token, create_mfa_token, create_refresh_token, decode_token, generate_otp, hash_otp,
     hash_password, session_claims, token_is_stale, verify_password,
 )
-from app.core import totp
+from app.core import themes, totp
 from app.models import AuditLog, Branch, Member, Organization, OrgUser, OtpCode, PasswordReset, User
 from app.modules.notify import send_otp, send_now
 
@@ -277,6 +277,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
             "features": sorted(enabled_features(db, org)), "gym_code": org.gym_code,
             "branch_name": branch.name if branch else None,
             "staff_id": staff_display_id(org.gym_code, ou.staff_code),
+            "theme": themes.effective(db, org),
         })
     memberships = []
     for m in db.scalars(select(Member).where(Member.user_id == user.id)):

@@ -130,5 +130,6 @@ export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
   { key: "classes", name: "Group classes", what: "Weekly class schedule (Zumba, Yoga, HIIT). Members book a seat from their phone, with a waitlist." },
   { key: "workouts", name: "Workout & diet plans", what: "Ready-made and custom plans you give to members, plus body measurements and progress." },
   { key: "pos", name: "Shop", what: "Sell supplements, drinks and merchandise at the desk, with stock counts and daily sales." },
+  { key: "custom_themes", name: "Premium themes", what: "Five premium looks with their own animations, or your brand colors. Plus and Premium plans." },
   { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
 ];

@@ -7,10 +7,12 @@ import { MyClasses, MyPlans } from "@/components/me-programs";
 import { OtpLogin } from "@/components/otp-login";
 import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/components/ui";
 import { toast } from "@/components/toast";
+import { applyTheme, type GymTheme } from "@/lib/theme";
 import { api, auth, fmtDate, inr } from "@/lib/api";
 
 type Gym = { member_id: number; member_code: string; member_display_id?: string; gym_code?: string; gym: string; home_branch: { name: string; area: string; code: string };
   pay_online?: boolean;
+  theme?: GymTheme | null;
   subscription: { id: number; plan_name: string; end_date: string; days_left: number; amount_due: number; status: string } | null;
   payments: { invoice_no: string; amount: number; paid_at: string }[]; recent_visits: string[] };
 
@@ -19,6 +21,7 @@ export default function MemberHome() {
   useEffect(() => setAuthed(!!auth.token), []);
   const gyms = useLoad<Gym[]>(() => (authed ? api("/me/gyms", { org: false }) : Promise.resolve([])), [authed]);
 
+  useEffect(() => { applyTheme(gyms.data?.[0]?.theme); }, [gyms.data]);
   if (authed === null) return <Spinner />;
   return (
     <div className="bg-grid min-h-screen">

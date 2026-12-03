@@ -1,4 +1,5 @@
 "use client";
+import type { GymTheme } from "./theme";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError, api, auth } from "./api";
@@ -16,6 +17,8 @@ export type StaffOrg = {
   branch_code?: string | null;
   /** e.g. POWERFIT-S0003; null for Manima support access. */
   staff_id?: string | null;
+  /** Theme to use (the default look unless the gym has the paid custom-themes add-on). */
+  theme?: GymTheme | null;
 };
 export type Me = {
   id: number; full_name: string; email: string | null; phone: string | null; is_platform_admin: boolean;

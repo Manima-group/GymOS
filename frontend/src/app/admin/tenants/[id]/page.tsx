@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import {
-  ArrowLeft, CreditCard, GitBranch, History, LayoutGrid, LifeBuoy, Mail, MessageSquare, Phone, SlidersHorizontal, ToggleRight,
+  ArrowLeft, CreditCard, GitBranch, History, LayoutGrid, LifeBuoy, Mail, MessageSquare, Palette, Phone, SlidersHorizontal, ToggleRight,
 } from "lucide-react";
+import { AppearanceTab } from "./appearance";
 import { Avatar, Btn, Callout, PageSkeleton, Pill, StatusPill, Tabs, type TabDef } from "@/components/admin/kit";
 import { ErrorBox, useLoad } from "@/components/ui";
 import { api, fmtDate } from "@/lib/api";
@@ -18,6 +19,7 @@ const TABS: TabDef[] = [
   { id: "billing", label: "Plan & billing", icon: CreditCard },
   { id: "features", label: "Features", icon: ToggleRight },
   { id: "limits", label: "Limits", icon: SlidersHorizontal },
+  { id: "appearance", label: "Theme", icon: Palette },
   { id: "messages", label: "Message credits", icon: MessageSquare },
   { id: "branches", label: "Branches & staff", icon: GitBranch },
   { id: "activity", label: "Activity", icon: History },
@@ -93,6 +95,7 @@ function Gym() {
         {tab === "billing" && <BillingTab {...ctx} />}
         {tab === "features" && <FeaturesTab {...ctx} />}
         {tab === "limits" && <LimitsTab {...ctx} />}
+        {tab === "appearance" && x.theme && <AppearanceTab key={JSON.stringify(x.theme)} id={x.id} theme={x.theme} onSaved={t.reload} goFeatures={() => setTab("features")} goBilling={() => setTab("billing")} />}
         {tab === "messages" && <MessagesTab {...ctx} />}
         {tab === "branches" && <BranchesTab {...ctx} />}
         {tab === "activity" && <ActivityTab {...ctx} />}

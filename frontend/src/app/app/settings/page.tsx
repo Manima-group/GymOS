@@ -1,9 +1,10 @@
 "use client";
 import { motion } from "framer-motion";
 import {
-  Bell, CheckCircle2, Circle, CreditCard, ExternalLink, KeyRound, Lock, Mail, MessageCircle, Puzzle, QrCode, Receipt, Smartphone, Store,
+  Bell, CheckCircle2, Circle, CreditCard, ExternalLink, KeyRound, Lock, Mail, MessageCircle, Palette, Puzzle, QrCode, Receipt, Smartphone, Store,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
+import { AppearanceSettings } from "@/components/appearance-settings";
 import { SignOutEverywhereCard, TwoStepCard } from "@/components/security";
 import { PageHeader } from "@/components/shell";
 import { toast } from "@/components/toast";
@@ -17,6 +18,7 @@ const TABS: { key: string; label: string; icon: ComponentType<{ className?: stri
   { key: "gym", label: "Gym details", icon: Store },
   { key: "payments", label: "Payments & messages", icon: CreditCard },
   { key: "features", label: "Extra features", icon: Puzzle },
+  { key: "appearance", label: "Appearance", icon: Palette },
   { key: "plan", label: "Your Gym-OS plan", icon: Receipt },
   { key: "account", label: "Password", icon: KeyRound },
   { key: "log", label: "Messages sent", icon: Bell },
@@ -43,6 +45,7 @@ export default function Settings() {
           {tab === "gym" && <><GymCode /><GymDetails /></>}
           {tab === "payments" && <PaymentsAndMessages />}
           {tab === "features" && <ExtraFeatures />}
+          {tab === "appearance" && <AppearanceSettings />}
           {tab === "plan" && <GymOsPlan />}
           {tab === "account" && <div className="space-y-6"><ChangePassword /><TwoStepCard /><SignOutEverywhereCard /></div>}
           {tab === "log" && <MessageLog />}
