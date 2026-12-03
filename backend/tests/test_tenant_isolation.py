@@ -298,9 +298,49 @@ def test_branch_staff_stay_in_their_branch(client, gyms):
     for method, path, body in (("post", "/staff", {}), ("post", "/branches", {"name": "X", "area": "Y"}),
                                ("patch", "/settings", {"name": "Hacked"}), ("get", "/reports/pnl", None),
                                ("post", f"/payments/{a.ids['payment']}/void", {"reason": "steal it"}),
-                               ("get", "/exports/members.xlsx", None)):
+                               ("get", "/exports/members.xlsx", None), ("get", "/checkins/review", None),
+                               ("put", f"/branches/{a.ids['branch']}/checkin-settings", {"latitude": 1, "longitude": 1})):
         r = getattr(desk, method)(path, body) if body is not None else getattr(desk, method)(path)
         assert r.status_code in (403, 422), (path, r.status_code)
+
+
+def test_secure_checkin_stays_in_its_gym(client, gyms):
+    """Check-in attempts, the review report and branch locations never cross gyms."""
+    from app.models import Attendance, Branch, CheckinAttempt
+    a, b = gyms
+    with SessionLocal() as db:
+        code_b = db.get(Branch, b.ids["branch"]).code
+        att_before = {o: db.query(Attendance).filter(Attendance.org_id == o).count() for o in (a.org_id, b.org_id)}
+    # gym A's member uses gym B's poster: refused, and nothing is checked in anywhere
+    ma = _member_login(client, a.ids["member_phone"])
+    r = ma.post("/me/checkin", {"branch_code": code_b, "latitude": 17.49, "longitude": 78.39, "accuracy": 10})
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "not_a_member"
+    assert "Member 2" not in r.text and "Gym B" not in r.text
+    with SessionLocal() as db:
+        assert {o: db.query(Attendance).filter(Attendance.org_id == o).count()
+                for o in (a.org_id, b.org_id)} == att_before
+        tries = db.query(CheckinAttempt).filter(CheckinAttempt.reason == "not_a_member").all()
+        assert [(t.org_id, t.member_id) for t in tries] == [(b.org_id, None)]  # B's log, no A member id in it
+    # gym A's owner can't read gym B's attempts, report or export, or move gym B's branch
+    data = a.get("/checkins/review").json()
+    with SessionLocal() as db:
+        a_branches = {x.id for x in db.query(Branch).filter(Branch.org_id == a.org_id)}
+    assert data["items"] and {i["branch_id"] for i in data["items"]} <= a_branches
+    assert "not_a_member" not in [i["reason"] for i in data["items"]] and "Member 2" not in str(data)
+    assert a.get("/checkins/review", params={"branch_id": b.ids["branch"]}).status_code == 404
+    assert a.get("/exports/checkin-review.xlsx", params={"branch_id": b.ids["branch"]}).status_code == 404
+    before = _snapshot(b.org_id)
+    r = a.put(f"/branches/{b.ids['branch']}/checkin-settings", {"latitude": 1.5, "longitude": 1.5})
+    assert r.status_code == 404
+    spoof = Api(a.c)
+    spoof.token, spoof.org_id = a.token, b.org_id
+    assert spoof.get("/checkins/review").status_code == 403
+    assert spoof.get("/exports/checkin-review.xlsx").status_code == 403
+    assert spoof.put(f"/branches/{b.ids['branch']}/checkin-settings", {"latitude": 1.5, "longitude": 1.5}).status_code == 403
+    assert _snapshot(b.org_id) == before
+    # and gym B's owner does see the stranger's refused attempt, without learning who they are
+    rb = b.get("/checkins/review", params={"reason": "not_a_member"}).json()
+    assert rb["total"] == 1 and rb["items"][0]["member_name"] == "Not a member" and rb["items"][0]["phone"] is None
 
 
 def test_manima_admin_routes_are_admin_only(gyms):

@@ -1,9 +1,10 @@
 "use client";
 import {
-  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, UserPlus, Users, UsersRound,
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { AppLocationBanner } from "@/components/checkin-settings";
 import { SetupRequired, Shell, type NavItem } from "@/components/shell";
 import { Badge, Select, statusLabel, statusTone } from "@/components/ui";
 import { ROLE_LABEL, SessionProvider, useSession } from "@/lib/session";
@@ -14,6 +15,7 @@ const NAV: NavItem[] = [
   { href: "/app/setup", label: "Setup guide", icon: Rocket, roles: ["owner"], group: "Get started" },
   { href: "/app", label: "Home", icon: LayoutDashboard, roles: ["owner", "manager", "accountant"], group: "Daily work", needsLive: true },
   { href: "/app/attendance", label: "Check-ins", icon: CalendarCheck, feature: "attendance_qr", group: "Daily work", needsLive: true, hint: "Who came to the gym today" },
+  { href: "/app/checkin-review", label: "Check-in review", icon: ShieldAlert, feature: "attendance_qr", roles: ["owner", "manager"], group: "Daily work", needsLive: true, hint: "Refused and suspicious check-ins" },
   { href: "/app/members", label: "Members", icon: Users, feature: "members", group: "Daily work", needsLive: true, hint: "Add, renew and find members" },
   { href: "/app/trainers", label: "Personal training", icon: Dumbbell, feature: "trainers", optional: true, roles: ["owner", "manager", "front_desk", "trainer"], group: "Daily work", needsLive: true, hint: "PT clients and sessions" },
   { href: "/app/classes", label: "Classes", icon: CalendarDays, feature: "classes", optional: true, group: "Daily work", needsLive: true, hint: "Group classes and bookings" },
@@ -71,6 +73,8 @@ function Inner({ children }: { children: React.ReactNode }) {
 
   return (
     <Shell nav={live ? NAV.filter((n) => n.href !== "/app/setup") : NAV} title="Gym" extra={<OrgSwitcher />} setup={setup ? { done: setup.done, total: setup.total, live: setup.live } : null}>
+      {/* owners and managers are told when a branch has no location yet (check-in can't be verified there) */}
+      {live && (org?.role === "owner" || org?.role === "manager") && path !== "/app/branches" && <AppLocationBanner key={org.org_id} />}
       {gated ? <SetupRequired what={item.label.toLowerCase()} /> : children}
     </Shell>
   );

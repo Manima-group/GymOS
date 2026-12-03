@@ -7,18 +7,18 @@ All reminders use dedupe keys, so running the job many times a day is safe (idem
 """
 import logging
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import extract, func, select, update
 from sqlalchemy.orm import Session
 
-from app.core import ratelimit
+from app.core import checkin, ratelimit
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.entitlements import enabled_features, org_is_operational
 from app.models import (
-    Attendance, Member, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, PtSubscription, StaffRole,
+    Attendance, CheckinAttempt, Member, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, PtSubscription, StaffRole,
     SubscriptionStatus,
 )
 from app.modules.notify import dispatch_queued, queue
@@ -127,6 +127,60 @@ def owner_summary(db: Session, org: Organization, today: date) -> None:
                   dedupe_key=f"owner_summary:{org.id}:{today}")
 
 
+REASON_WORDS = {"too_far": "too far", "location_denied": "location denied", "location_inaccurate": "location inaccurate",
+                "outside_hours": "outside hours", "membership_inactive": "membership inactive",
+                "wrong_branch": "wrong branch", "not_a_member": "not a member", "qr_expired": "QR expired"}
+
+
+def checkin_digest_counts(db: Session, org_id: int, start: datetime, end: datetime) -> dict:
+    """Last week's check-in numbers for one gym (repeat scans of members already checked in are not refusals)."""
+    in_week = [CheckinAttempt.org_id == org_id, CheckinAttempt.created_at >= start, CheckinAttempt.created_at < end]
+    refused = [*in_week, CheckinAttempt.status == "refused", CheckinAttempt.reason != "duplicate"]
+    suspicious = [*in_week, CheckinAttempt.status == "accepted", func.json_array_length(CheckinAttempt.flags) > 0]
+    checkins = db.scalar(select(func.count()).select_from(Attendance).where(
+        Attendance.org_id == org_id, Attendance.member_id.is_not(None),
+        Attendance.check_in_at >= start, Attendance.check_in_at < end)) or 0
+    by_reason = db.execute(select(CheckinAttempt.reason, func.count()).where(*refused)
+                           .group_by(CheckinAttempt.reason).order_by(func.count().desc(), CheckinAttempt.reason)).all()
+    n_suspicious = db.scalar(select(func.count()).select_from(CheckinAttempt).where(*suspicious)) or 0
+    review = set(db.scalars(select(CheckinAttempt.member_id).where(*suspicious, CheckinAttempt.member_id.is_not(None))))
+    review |= set(db.scalars(select(CheckinAttempt.member_id).where(*refused, CheckinAttempt.member_id.is_not(None))
+                             .group_by(CheckinAttempt.member_id).having(func.count() >= checkin.MANY_REFUSALS)))
+    return {"checkins": checkins, "refused": sum(c for _, c in by_reason), "by_reason": dict(by_reason),
+            "suspicious": n_suspicious, "members_to_review": len(review)}
+
+
+def weekly_checkin_digest(db: Session, org: Organization, now: datetime) -> bool:
+    """Mondays from 9:00 AM IST: last week's refused and suspicious check-ins, to every owner by email (the
+    channel owner summaries already use). Gyms with nothing to report get nothing. One send per owner per
+    week however often the job runs (dedupe key)."""
+    tz = checkin.tz()
+    local = now.astimezone(tz)
+    if local.weekday() != 0 or local.hour < 9:
+        return False
+    end = datetime.combine(local.date(), datetime.min.time(), tzinfo=tz)
+    start = end - timedelta(days=7)
+    c = checkin_digest_counts(db, org.id, start, end)
+    if not c["refused"] and not c["suspicious"]:
+        return False
+    parts = ", ".join(f"{n} {REASON_WORDS.get(r, r)}" for r, n in c["by_reason"].items())
+    summary = f"Last week: {c['checkins']} check-ins, {c['refused']} refused" + (f" ({parts})" if parts else "")
+    if c["suspicious"]:
+        summary += f", {c['suspicious']} suspicious"
+    summary += f", {c['members_to_review']} member{'s' if c['members_to_review'] != 1 else ''} to review"
+    week_to = (end - timedelta(days=1)).date()
+    url = (f"{get_settings().public_base_url}/app/checkin-review?from={start.date()}&to={week_to}")
+    sent = False
+    for ou in db.scalars(select(OrgUser).where(OrgUser.org_id == org.id, OrgUser.role == StaffRole.owner,
+                                              OrgUser.is_active.is_(True))):
+        if ou.user.email:
+            sent |= queue(db, org_id=org.id, channel="email", recipient=ou.user.email,
+                          template="owner_checkin_digest",
+                          payload={"gym": org.name, "summary": summary, "url": url, **c},
+                          dedupe_key=f"checkin_digest:{org.id}:{start.date()}:{ou.user_id}")
+    return sent
+
+
 def saas_lifecycle(db: Session, org: Organization, today: date) -> None:
     """Manima's recurring revenue engine: trial end, renewal reminders, grace period, suspension."""
     grace = get_settings().grace_days
@@ -155,8 +209,10 @@ def saas_lifecycle(db: Session, org: Organization, today: date) -> None:
                   dedupe_key=f"saas_renew:{org.id}:{end}:{(end - today).days}")
 
 
-def run_all(db: Session, today: date | None = None, send_summary: bool | None = None) -> dict:
+def run_all(db: Session, today: date | None = None, send_summary: bool | None = None,
+            now: datetime | None = None) -> dict:
     today = today or date.today()
+    now = now or datetime.now(timezone.utc)
     if send_summary is None:  # owners get the summary once, in the evening (IST)
         send_summary = datetime.now(ZoneInfo("Asia/Kolkata")).hour >= 21
     unfrozen = auto_unfreeze(db, today)
@@ -168,6 +224,7 @@ def run_all(db: Session, today: date | None = None, send_summary: bool | None = 
             member_reminders(db, org, today)
             if send_summary:
                 owner_summary(db, org, today)
+            weekly_checkin_digest(db, org, now)
     db.commit()
     sent = dispatch_queued(db)
     ratelimit.cleanup()

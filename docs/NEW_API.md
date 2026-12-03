@@ -103,3 +103,9 @@ Shop sales also appear in `/reports/cash-summary` and `/reports/pnl` (`shop_sale
 New feature keys (all off in every plan): `online_payments`, `member_import`, `upi_qr`,
 `whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`, `workouts`, `pos`. Descriptions are seeded into
 `features.description`.
+
+## Secure QR check-in — see docs/SECURE_CHECKIN.md
+| PUT | /branches/{id}/checkin-settings | latitude, longitude, checkin_radius_m, checkin_min_gap_hours, checkin_location_required, opening_hours | owner, manager |
+| POST | /me/checkin | branch_code, latitude, longitude, accuracy, token? | member; refusals carry `detail.code` |
+| GET | /checkins/review | date_from, date_to, branch_id, status, reason | owner, manager (branch-scoped) |
+| GET | /exports/checkin-review.xlsx | same | needs `data_export` |

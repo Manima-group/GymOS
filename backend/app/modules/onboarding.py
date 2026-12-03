@@ -143,7 +143,8 @@ def branch_landing(code: str, db: Session = Depends(get_db)):
         "branch_code": b.code, "branch_name": b.name, "area": b.area, "address": b.address,
         "gym_name": org.name, "branding": org.branding if "white_label" in feats else {},
         "rotating_qr": "qr_rotating" in feats, "enquiry_enabled": "crm" in feats,
-        "geofence": "geofence" in feats and b.latitude is not None and b.longitude is not None,
+        # the phone is asked for its location only when this branch actually checks it
+        "location_check": b.latitude is not None and b.longitude is not None and b.checkin_location_required,
     }
 
 
