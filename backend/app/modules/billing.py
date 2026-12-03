@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.core.audit import audit
 from app.core.db import utcnow
@@ -15,7 +16,7 @@ from app.core.errors import bad_request
 from app.core.sequences import next_seq
 from app.core.setup import ensure_live
 from app.models import (
-    Branch, Member, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus,
+    Branch, Member, Organization, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus,
 )
 from app.modules.members import sub_out
 from app.modules.notify import queue
@@ -91,28 +92,34 @@ def _notify_channel(features: set[str]) -> str:
 
 
 def record_payment(ctx: TenantContext, member: Member, sub: MemberSubscription | None, body: PaymentIn) -> Payment:
-    if sub is not None and body.amount > sub.amount_due:
+    return post_payment(ctx.db, ctx.org, ctx.features, ctx.user.id, member, sub, body)
+
+
+def post_payment(db: Session, org: Organization, features: set[str], user_id: int | None, member: Member,
+                 sub: MemberSubscription | None, body: PaymentIn, *, allow_overpay: bool = False) -> Payment:
+    """Record a member payment: invoice number, GST split, membership paid amount, receipt message, audit.
+    Used by the desk (record_payment) and by online payment webhooks (no logged-in user)."""
+    if sub is not None and body.amount > sub.amount_due and not allow_overpay:
         raise bad_request(f"Amount exceeds due ({sub.amount_due})")
-    org = ctx.org
-    seq = next_seq(ctx.db, ctx.org_id, "invoice_seq")
+    seq = next_seq(db, org.id, "invoice_seq")
     invoice_no = f"{org.slug[:6].upper()}-{date.today():%y%m}-{seq:05d}"
     rate = Decimal(org.tax_percent or 0)
     tax = (body.amount * rate / (100 + rate)).quantize(TWO, ROUND_HALF_UP) if rate else Decimal(0)
-    p = Payment(org_id=ctx.org_id, branch_id=sub.branch_id if sub else member.home_branch_id, member_id=member.id,
+    p = Payment(org_id=org.id, branch_id=sub.branch_id if sub else member.home_branch_id, member_id=member.id,
                 subscription_id=sub.id if sub else None, invoice_no=invoice_no, amount=body.amount, tax_amount=tax,
-                method=body.method, reference=body.reference, notes=body.notes, recorded_by=ctx.user.id)
-    ctx.db.add(p)
+                method=body.method, reference=body.reference, notes=body.notes, recorded_by=user_id)
+    db.add(p)
     if sub is not None:
         sub.amount_paid += body.amount
-    ctx.db.flush()
-    channel = _notify_channel(ctx.features)
+    db.flush()
+    channel = _notify_channel(features)
     recipient = member.email if channel == "email" else member.phone
     if recipient:
-        queue(ctx.db, org_id=ctx.org_id, member_id=member.id, channel=channel, recipient=recipient,
+        queue(db, org_id=org.id, member_id=member.id, channel=channel, recipient=recipient,
               template="payment_receipt", payload={"amount": str(body.amount), "invoice_no": invoice_no, "gym": org.name},
               dedupe_key=f"receipt:{p.id}")
-    audit(ctx.db, "payment.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="payment", entity_id=p.id,
-          amount=str(body.amount))
+    audit(db, "payment.create", user_id=user_id, org_id=org.id, entity="payment", entity_id=p.id,
+          amount=str(body.amount), method=body.method.value)
     return p
 
 

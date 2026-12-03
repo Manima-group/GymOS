@@ -12,7 +12,7 @@ FEATURES: dict[str, tuple[str, str]] = {
     "reminders_whatsapp": ("WhatsApp reminders", "engagement"),
     "membership_freeze": ("Membership freeze/pause", "core"),
     "member_app": ("Member app (PWA)", "engagement"),
-    "online_payments": ("Online payments (Razorpay/UPI) (coming soon)", "payments"),
+    "online_payments": ("Online payments (Razorpay)", "payments"),
     "crm": ("Leads & enquiry CRM", "growth"),
     "trainers": ("Trainers & PT packages (coming soon)", "growth"),
     "classes": ("Class scheduling (coming soon)", "growth"),
@@ -29,9 +29,18 @@ FEATURES: dict[str, tuple[str, str]] = {
     "ai": ("AI features (coming soon)", "ai"),
 }
 
+# Features that exist but are OFF in every plan by default; Manima enables them per gym
+# (Admin → gym → Features), or adds them to a plan later.
+OPT_IN = ["online_payments"]
+
+FEATURE_DESCRIPTIONS: dict[str, str] = {
+    "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
+                       "auto-recorded with a receipt). The gym connects its keys in Settings → Integrations.",
+}
+
 _BASIC = ["members", "memberships", "attendance_qr", "payments", "invoices", "reminders_email", "member_app"]
 _PLUS = _BASIC + [
-    "reminders_sms", "membership_freeze", "online_payments", "crm", "trainers", "classes",
+    "reminders_sms", "membership_freeze", "crm", "trainers", "classes",
     "staff_attendance", "multi_branch_dashboard", "reports_advanced", "data_export",
 ]
 _PREMIUM = _PLUS + ["reminders_whatsapp", "workouts", "expenses", "pos", "qr_rotating", "geofence", "white_label"]

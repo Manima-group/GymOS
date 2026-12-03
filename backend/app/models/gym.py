@@ -190,3 +190,24 @@ class Notification(Base, TimestampMixin):
     error: Mapped[str] = mapped_column(Text, default="")
     dedupe_key: Mapped[str | None] = mapped_column(String(160))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OnlinePaymentLink(Base, TimestampMixin):
+    """A Razorpay payment link. purpose=member: a member paying the gym (gym's own Razorpay account).
+    purpose=saas: a gym paying Manima for its Gym-OS subscription (Manima's Razorpay account)."""
+    __tablename__ = "online_payment_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20), default="member")  # member | saas
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
+    subscription_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
+    periods: Mapped[int] = mapped_column(Integer, default=1)  # saas: months/years being paid for
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    provider: Mapped[str] = mapped_column(String(20), default="razorpay")
+    provider_link_id: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    short_url: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(20), default="created")  # created | paid | cancelled | expired
+    provider_payment_id: Mapped[str | None] = mapped_column(String(60))
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id", ondelete="SET NULL"))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

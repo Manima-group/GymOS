@@ -39,6 +39,35 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_from: str = "Gym-OS <no-reply@manima.co.in>"
 
+    # SMS via MSG91 (SMS_PROVIDER=msg91). India needs DLT-approved templates: map each Gym-OS template
+    # name to its MSG91 Flow template id, e.g. MSG91_TEMPLATES={"otp":"64f0...","renewal_due":"64f1..."}
+    msg91_auth_key: str = ""
+    msg91_templates: dict[str, str] = {}
+    msg91_base_url: str = "https://control.msg91.com/api/v5"
+
+    # WhatsApp Cloud API (WHATSAPP_PROVIDER=meta). Map Gym-OS template names to approved WhatsApp template
+    # names, e.g. WHATSAPP_TEMPLATES={"renewal_due":"gym_renewal_due"}. Parameters are sent in the order
+    # the placeholders appear in the Gym-OS template text.
+    whatsapp_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_api_version: str = "v21.0"
+    whatsapp_language: str = "en"
+    whatsapp_templates: dict[str, str] = {}
+    whatsapp_otp_copy_button: bool = True  # OTP/reset templates are "authentication" templates with a copy-code button
+
+    # Razorpay for Manima's own SaaS billing (gyms paying their Gym-OS subscription online).
+    # Gyms' member payments use each gym's own Razorpay keys, stored encrypted with SECRETS_KEY.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    razorpay_base_url: str = "https://api.razorpay.com/v1"
+
+    # Encrypts per-gym secrets at rest. Any long random string; don't change it once gyms have saved keys.
+    secrets_key: str = ""
+
+    # Base URL of this API, used for webhook URLs shown to gyms (e.g. https://api.gymos.manima.co.in)
+    public_api_url: str = "http://localhost:8000"
+
     rotating_qr_window_seconds: int = 30
 
     # Password reset codes

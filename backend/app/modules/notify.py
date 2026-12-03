@@ -1,7 +1,11 @@
-"""Notification channels + outbox. Providers are pluggable; 'log' just prints (dev / not yet configured).
+"""Notification channels + outbox. Providers are pluggable and inert until configured:
 
-Real providers to plug in later: SMTP/SES (email), MSG91 (SMS, needs DLT templates),
-Meta WhatsApp Cloud API or a BSP like AiSensy/Interakt (needs approved templates).
+- email:    EMAIL_PROVIDER=smtp (SMTP_HOST/USER/PASSWORD; port 465 = SSL, otherwise STARTTLS)
+- sms:      SMS_PROVIDER=msg91 (MSG91_AUTH_KEY + MSG91_TEMPLATES, DLT-approved)
+- whatsapp: WHATSAPP_PROVIDER=meta (WhatsApp Cloud API: WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
+            WHATSAPP_TEMPLATES with approved template names)
+'log' (the default) only prints. A configured provider with a missing template marks the message
+'skipped' (never charged) instead of failing the batch.
 """
 import logging
 import smtplib
@@ -14,6 +18,8 @@ from sqlalchemy.orm import Session
 from app.core.catalog import CHANNEL_CREDIT_COST
 from app.core.config import get_settings
 from app.core.db import utcnow
+from app.integrations import msg91, whatsapp
+from app.integrations.common import ProviderNotConfigured
 from app.models import Notification, Organization
 
 log = logging.getLogger("gymos.notify")
@@ -27,6 +33,7 @@ TEMPLATES = {
     "dues_pending": "Hi {name}, ₹{amount} is pending for your {gym} membership. Please clear it at the desk.",
     "birthday": "Happy birthday {name}! 🎉 Wishing you a strong year ahead from {gym}.",
     "inactive": "Hi {name}, we missed you at {gym}! It's been {days} days. See you soon 💪",
+    "payment_link": "Hi {name}, pay ₹{amount} for your {gym} membership online: {url}",
     "payment_receipt": "Payment received: ₹{amount} (Invoice {invoice_no}) at {gym}. Thank you!",
     "owner_daily_summary": "{gym} today: {checkins} check-ins, ₹{revenue} collected, {expiring} memberships expiring in 7 days.",
     "saas_renewal_due": "Your Gym-OS {plan} subscription for {gym} renews on {date}. Amount ₹{amount}.",
@@ -46,6 +53,14 @@ def _send_email(to: str, text: str, subject: str) -> None:
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = s.smtp_from, to, subject
     msg.set_content(text)
+    if not s.smtp_host:
+        raise ProviderNotConfigured("SMTP_HOST is not set")
+    if s.smtp_port == 465:
+        with smtplib.SMTP_SSL(s.smtp_host, s.smtp_port, timeout=10) as smtp:
+            if s.smtp_user:
+                smtp.login(s.smtp_user, s.smtp_password)
+            smtp.send_message(msg)
+        return
     with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
         smtp.starttls()
         if s.smtp_user:
@@ -58,17 +73,47 @@ def send_now(channel: str, recipient: str, template: str, payload: dict) -> None
     text = render(template, payload)
     provider = {"email": s.email_provider, "sms": s.sms_provider, "whatsapp": s.whatsapp_provider}.get(channel, "log")
     if provider == "log":
+        if s.is_prod:  # never pretend a message was delivered (or charge credits) in production
+            raise ProviderNotConfigured(f"No {channel} provider configured")
         log.info("[%s -> %s] %s", channel, recipient, text)
         return
     if channel == "email" and provider == "smtp":
         _send_email(recipient, text, subject=template.replace("_", " ").title())
         return
-    raise NotImplementedError(f"Provider {provider!r} for {channel} not implemented yet")
+    if channel == "sms" and provider == "msg91":
+        msg91.send_sms(recipient, template, payload)
+        return
+    if channel == "whatsapp" and provider in ("meta", "cloud_api"):
+        whatsapp.send_template(recipient, template, payload)
+        return
+    raise ProviderNotConfigured(f"Provider {provider!r} for {channel} is not supported")
 
 
-def send_otp(phone: str, template: str, payload: dict) -> None:
-    """Login/reset codes go out immediately (not via the outbox) and are never charged to a gym."""
-    send_now("sms", phone, template, payload)
+def provider_ready(channel: str, template: str | None = None) -> bool:
+    """True when a real provider is configured for this channel (and template, when given)."""
+    s = get_settings()
+    if channel == "email":
+        return s.email_provider == "smtp" and bool(s.smtp_host)
+    if channel == "sms":
+        return s.sms_provider == "msg91" and bool(s.msg91_auth_key) and (
+            template is None or template in s.msg91_templates)
+    if channel == "whatsapp":
+        return s.whatsapp_provider in ("meta", "cloud_api") and bool(s.whatsapp_token and s.whatsapp_phone_number_id) \
+            and (template is None or template in s.whatsapp_templates)
+    return False
+
+
+def send_otp(phone: str, template: str, payload: dict) -> str:
+    """Login/reset codes go out immediately (not via the outbox) and are never charged to a gym.
+    SMS first; WhatsApp when only WhatsApp has the template; 'log' in dev. Returns the channel used."""
+    channel = "whatsapp" if not provider_ready("sms", template) and provider_ready("whatsapp", template) else "sms"
+    try:
+        send_now(channel, phone, template, payload)
+    except ProviderNotConfigured as e:
+        log.warning("OTP not delivered to %s: %s", phone[-4:], e)
+    except Exception:  # noqa: BLE001 - never 500 the login page because a provider hiccuped
+        log.exception("OTP provider error")
+    return channel
 
 
 def queue(db: Session, *, org_id: int | None, channel: str, recipient: str, template: str,
@@ -105,6 +150,9 @@ def dispatch_queued(db: Session, batch: int = 200) -> dict:
                            .values(message_credits=Organization.message_credits - cost))
                 db.refresh(org)
             stats["sent"] += 1
+        except ProviderNotConfigured as e:
+            n.status, n.error = "skipped", str(e)[:500]
+            stats["skipped"] += 1
         except Exception as e:  # noqa: BLE001 - provider errors must not stop the batch
             n.status, n.error = "failed", str(e)[:500]
             stats["failed"] += 1

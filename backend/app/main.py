@@ -2,7 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.modules import attendance, auth, billing, branches, members, onboarding, platform, reports, setup
+from app.modules import (
+    attendance, auth, billing, branches, members, onboarding, online_payments, platform, platform_integrations, reports,
+    setup,
+)
 
 settings = get_settings()
 app = FastAPI(title="Gym-OS API", version="0.1.0",
@@ -12,7 +15,8 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.co
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 API = "/api/v1"
-for m in (auth, onboarding, platform, branches, members, billing, attendance, reports, setup):
+for m in (auth, onboarding, platform, platform_integrations, branches, members, billing, attendance, reports, setup,
+          online_payments):
     app.include_router(m.router, prefix=API)
 
 

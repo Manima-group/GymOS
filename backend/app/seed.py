@@ -7,7 +7,7 @@ import argparse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.catalog import DEFAULT_PLANS, FEATURES
+from app.core.catalog import DEFAULT_PLANS, FEATURE_DESCRIPTIONS, FEATURES
 from app.core.db import SessionLocal
 from app.core.security import hash_password
 from app.models import Feature, Plan, PlanFeature, User
@@ -17,7 +17,12 @@ def seed_catalog(db: Session) -> None:
     for key, (name, cat) in FEATURES.items():
         f = db.get(Feature, key)
         if not f:
-            db.add(Feature(key=key, name=name, category=cat))
+            db.add(Feature(key=key, name=name, category=cat, description=FEATURE_DESCRIPTIONS.get(key, "")))
+        else:  # keep catalogue wording current (e.g. drop "coming soon" once a feature ships)
+            if f.name.endswith("(coming soon)") and f.name != name:
+                f.name = name
+            if not f.description and FEATURE_DESCRIPTIONS.get(key):
+                f.description = FEATURE_DESCRIPTIONS[key]
     db.flush()
     for spec in DEFAULT_PLANS:
         plan = db.scalar(select(Plan).where(Plan.code == spec["code"]))
