@@ -156,17 +156,28 @@ def profit_and_loss(month: str | None = None, branch_id: int | None = None, mont
     gst = dict(ctx.db.execute(select(pmonth, func.sum(Payment.tax_amount)).where(*pay, Payment.status != "void")
                               .group_by(pmonth)).all())
     spent = dict(ctx.db.execute(select(emonth, func.sum(Expense.amount)).where(*exp).group_by(emonth)).all())
+    if "pos" in ctx.features:  # shop sales count as revenue too
+        from app.models import Sale
+        smonth = func.to_char(Sale.sold_at, "YYYY-MM")
+        sconds = [Sale.org_id == ctx.org_id, Sale.status == "paid", Sale.sold_at >= _start(first),
+                  Sale.sold_at < _start(end)] + ([Sale.branch_id == scope] if scope else [])
+        shop = dict(ctx.db.execute(select(smonth, func.sum(Sale.total)).where(*sconds).group_by(smonth)).all())
+    else:
+        shop = {}
     key = f"{m:%Y-%m}"
     by_cat = ctx.db.execute(select(Expense.category, func.sum(Expense.amount)).where(
         *exp, Expense.spent_on >= m).group_by(Expense.category).order_by(func.sum(Expense.amount).desc())).all()
     trend = []
     for i in range(months):
         k = f"{first + relativedelta(months=i):%Y-%m}"
-        r, x = Decimal(revenue.get(k) or 0), Decimal(spent.get(k) or 0)
-        trend.append({"month": k, "revenue": r, "expenses": x, "profit": r - x})
+        ms, sh = Decimal(revenue.get(k) or 0), Decimal(shop.get(k) or 0)
+        r, x = ms + sh, Decimal(spent.get(k) or 0)
+        trend.append({"month": k, "revenue": r, "membership_revenue": ms, "shop_sales": sh, "expenses": x,
+                      "profit": r - x})
     cur = trend[-1]
     return {
-        "month": key, "branch_id": scope, "revenue": cur["revenue"], "gst_included": Decimal(gst.get(key) or 0),
+        "month": key, "branch_id": scope, "revenue": cur["revenue"], "membership_revenue": cur["membership_revenue"],
+        "shop_sales": cur["shop_sales"], "gst_included": Decimal(gst.get(key) or 0),
         "expenses": cur["expenses"], "profit": cur["profit"],
         "margin_percent": round(cur["profit"] * 100 / cur["revenue"], 1) if cur["revenue"] else None,
         "expenses_by_category": [{"category": c, "amount": a} for c, a in by_cat], "trend": trend,

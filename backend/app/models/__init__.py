@@ -9,3 +9,4 @@ from app.models.platform import (  # noqa: F401
 from app.models.programs import (  # noqa: F401
     ClassBooking, GymClass, Measurement, MemberPlan, PtPackage, PtSession, PtSubscription, WorkoutTemplate,
 )
+from app.models.shop import Product, Sale, SaleItem, StockMove  # noqa: F401

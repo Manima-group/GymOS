@@ -86,8 +86,20 @@ Payments now include `status` (paid/refunded/void), `refunded_amount`, `net_amou
 Content shape: workout `{"days":[{"title","items":[{"name","sets","reps","rest","notes"}]}]}`,
 diet `{"meals":[{"title","time","items":["…"]}]}`.
 
+## Shop (POS / inventory) — feature `pos`
+| GET | /pos/products?branch_id=&q= | | with `stock` (per branch) and `low_stock` |
+| POST/PATCH | /pos/products, /pos/products/{id} | name, category, price, cost, track_stock, low_stock_at, opening_stock | owner/manager |
+| POST | /pos/products/{id}/stock | qty, reason=purchase\|adjust, unit_cost?, notes | |
+| GET | /pos/products/{id}/stock-history | | |
+| POST | /pos/sales | items[{product_id, qty}], member_id?, customer_name?, method, discount | desk; refuses overselling |
+| GET | /pos/sales?day= | | |
+| GET | /pos/sales/{id}/receipt | | printable bill |
+| POST | /pos/sales/{id}/void | reason | stock goes back |
+| GET | /pos/summary?date_from&date_to | | sales, cost, gross profit, top products, low stock |
+Shop sales also appear in `/reports/cash-summary` and `/reports/pnl` (`shop_sales`).
+
 ## Manima admin
 | GET | /platform/integrations | | which providers are configured, missing templates, webhook URL |
 New feature keys (all off in every plan): `online_payments`, `member_import`, `upi_qr`,
-`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`, `workouts`. Descriptions are seeded into
+`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`, `workouts`, `pos`. Descriptions are seeded into
 `features.description`.

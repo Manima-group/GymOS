@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.modules import (
     attendance, auth, billing, branches, desk_tools, finance, members, onboarding, online_payments, platform,
-    platform_integrations, programs, reports, setup, workouts,
+    platform_integrations, pos, programs, reports, setup, workouts,
 )
 
 settings = get_settings()
@@ -16,7 +16,7 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.co
 
 API = "/api/v1"
 for m in (auth, onboarding, platform, platform_integrations, branches, members, billing, attendance, reports, setup,
-          online_payments, desk_tools, finance, programs, workouts):
+          online_payments, desk_tools, finance, programs, workouts, pos):
     app.include_router(m.router, prefix=API)
 
 
