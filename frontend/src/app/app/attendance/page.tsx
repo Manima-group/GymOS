@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
-import { CheckCircle2, LogOut, Search } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { CalendarCheck, CheckCircle2, LogOut, Search } from "lucide-react";
+import { toast } from "@/components/toast";
 import { PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Input, Spinner, Table, Td, useLoad, useSubmit } from "@/components/ui";
 import { api, fmtTime } from "@/lib/api";
@@ -20,6 +22,7 @@ export default function Attendance() {
 
   const checkin = (id: number, force = false) => run(async () => {
     const r = await api("/attendance/checkin", { body: { member_id: id, force } });
+    toast.success(`${r.member.name} is in`);
     setOk(`${r.member.name} checked in${r.duplicate ? " (already in)" : ""}${r.subscription ? ` • ${r.subscription.days_left} days left` : ""}`);
     setQ(""); list.reload();
   });
@@ -27,12 +30,12 @@ export default function Attendance() {
 
   return (
     <>
-      <PageHeader title="Check-ins" subtitle="Members scan the branch QR — or check them in here"
+      <PageHeader title="Check-ins" subtitle="Members scan the QR poster with their phone. You can also check someone in here by typing their name."
         action={has("staff_attendance") && <Button variant="secondary" onClick={() => api("/attendance/staff/checkin", { method: "POST" }).then(list.reload)}>My staff check-in/out</Button>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Quick check-in">
           <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
             <Input aria-label="Find member" autoFocus placeholder="Name, phone or ID" className="pl-9" value={q} onChange={(e) => { setQ(e.target.value); setOk(null); }} />
           </div>
           <ul className="mt-3 divide-y divide-slate-100">
@@ -43,7 +46,17 @@ export default function Attendance() {
               </li>
             ))}
           </ul>
-          {ok && <div className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />{ok}</div>}
+          <AnimatePresence>
+            {ok && (
+              <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+                className="mt-3 flex items-center gap-2.5 rounded-2xl bg-emerald-50 p-3.5 text-sm font-medium text-emerald-800 ring-1 ring-emerald-200">
+                <motion.span initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 500, damping: 18 }}>
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                </motion.span>{ok}
+              </motion.div>
+            )}
+          </AnimatePresence>
+          {!q && !ok && <p className="mt-3 text-xs text-slate-400">Type at least 2 letters of a name or the last digits of a phone number.</p>}
           <div className="mt-3"><ErrorBox error={error} /></div>
           {!!error && canForce && (error as { code?: string }).code === "membership_expired" && (
             <p className="mt-2 text-xs text-slate-500">Membership expired. Renew it from the member&apos;s page before letting them in.</p>
@@ -63,7 +76,7 @@ export default function Attendance() {
                 </tr>
               ))}
             </Table>
-          ) : <Empty>No check-ins on this day.</Empty>}
+          ) : <Empty icon={CalendarCheck} title="No check-ins yet">When members scan the QR poster, they show up here instantly.</Empty>}
         </Card>
       </div>
     </>

@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CalendarCheck, Dumbbell, LogOut, QrCode } from "lucide-react";
+import { CalendarCheck, LogOut, QrCode, Receipt } from "lucide-react";
+import { Logo } from "@/components/brand";
+import { FadeIn, ProgressRing, Stagger, StaggerItem } from "@/components/motion";
 import { OtpLogin } from "@/components/otp-login";
-import { Badge, Card, Spinner, useLoad } from "@/components/ui";
+import { Badge, Card, Empty, Spinner, useLoad } from "@/components/ui";
 import { api, auth, fmtDate, inr } from "@/lib/api";
 
 type Gym = { member_id: number; member_code: string; gym: string; home_branch: { name: string; area: string; code: string };
@@ -16,21 +18,29 @@ export default function MemberHome() {
 
   if (authed === null) return <Spinner />;
   return (
-    <div className="mx-auto min-h-screen max-w-md p-4">
-      <header className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white"><Dumbbell className="h-5 w-5" /></span>My gym</div>
-        {authed && <button aria-label="Log out" onClick={() => { auth.clear(); setAuthed(false); }}><LogOut className="h-5 w-5 text-slate-500" /></button>}
+    <div className="bg-grid min-h-screen">
+    <div className="mx-auto max-w-md p-4 pb-10">
+      <header className="mb-6 flex items-center justify-between py-2">
+        <Logo href="/me" />
+        {authed && <button aria-label="Log out" className="rounded-xl p-2 text-slate-500 hover:bg-white" onClick={() => { auth.clear(); setAuthed(false); }}><LogOut className="h-5 w-5" /></button>}
       </header>
       {!authed ? (
-        <Card title="Log in"><OtpLogin onDone={() => setAuthed(true)} /></Card>
+        <FadeIn>
+          <Card title="Member login" subtitle="Use the mobile number you gave your gym. We'll send you a 6-digit code.">
+            <OtpLogin onDone={() => setAuthed(true)} />
+          </Card>
+        </FadeIn>
       ) : gyms.loading ? <Spinner /> : !gyms.data?.length ? (
-        <Card><p className="text-sm text-slate-600">No gym membership is linked to this number yet. Ask your gym to register your mobile number.</p></Card>
+        <Empty title="No membership found">No gym membership is linked to this number yet. Ask your gym to register your mobile number.</Empty>
       ) : gyms.data.map((g) => {
         const s = g.subscription;
         const visitsThisMonth = g.recent_visits.filter((v) => new Date(v).getMonth() === new Date().getMonth()).length;
         return (
-          <div key={g.member_id} className="mb-6 space-y-4">
-            <div className="rounded-2xl bg-ink p-5 text-white shadow-lg">
+          <Stagger key={g.member_id} className="mb-6 space-y-4">
+            <StaggerItem>
+            <div className="relative overflow-hidden rounded-[28px] bg-ink p-6 text-white shadow-lift">
+              <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-500/30 blur-2xl" />
+              <div className="relative">
               <div className="text-sm opacity-70">{g.home_branch.name} • {g.home_branch.area}</div>
               <div className="text-xl font-bold">{g.gym}</div>
               <div className="mt-4 flex items-end justify-between">
@@ -41,19 +51,31 @@ export default function MemberHome() {
               </div>
               {s && <div className="mt-3 text-sm opacity-90">{s.plan_name} • valid till {fmtDate(s.end_date)}</div>}
               {s && s.amount_due > 0 && <div className="mt-2 text-sm text-amber-300">Pending: {inr(s.amount_due)}</div>}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Card className="p-4"><CalendarCheck className="h-5 w-5 text-brand-500" /><div className="mt-2 text-2xl font-bold">{visitsThisMonth}</div><div className="text-xs text-slate-500">visits this month</div></Card>
-              <a href={`/c/${g.home_branch.code}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><QrCode className="h-5 w-5 text-brand-500" /><div className="mt-2 font-semibold">Check in</div><div className="text-xs text-slate-500">or scan the poster QR</div></a>
-            </div>
+            </StaggerItem>
+            <StaggerItem className="grid grid-cols-2 gap-3">
+              <div className="rounded-3xl bg-white p-4 shadow-soft ring-1 ring-slate-200/70">
+                <div className="flex items-center gap-3">
+                  <ProgressRing value={Math.min(1, visitsThisMonth / 20)} size={48} stroke={5} className="text-brand-500"><CalendarCheck className="h-4 w-4" /></ProgressRing>
+                  <div><div className="font-display text-2xl font-bold">{visitsThisMonth}</div><div className="text-xs text-slate-500">visits this month</div></div>
+                </div>
+              </div>
+              <a href={`/c/${g.home_branch.code}`} className="rounded-3xl bg-gradient-to-br from-brand-500 to-brand-600 p-4 text-white shadow-glow transition active:scale-[0.97]">
+                <QrCode className="h-6 w-6" /><div className="mt-2 font-bold">Check in</div><div className="text-xs text-white/80">or scan the poster QR</div>
+              </a>
+            </StaggerItem>
+            <StaggerItem>
             <Card title="Payments">
               {g.payments.length ? <ul className="space-y-2 text-sm">{g.payments.map((p) => (
                 <li key={p.invoice_no} className="flex justify-between"><span>{fmtDate(p.paid_at)} <span className="text-xs text-slate-400">{p.invoice_no}</span></span><b>{inr(p.amount)}</b></li>
-              ))}</ul> : <p className="text-sm text-slate-500">No payments yet.</p>}
+              ))}</ul> : <p className="flex items-center gap-2 text-sm text-slate-500"><Receipt className="h-4 w-4" />No payments yet.</p>}
             </Card>
-          </div>
+            </StaggerItem>
+          </Stagger>
         );
       })}
+    </div>
     </div>
   );
 }

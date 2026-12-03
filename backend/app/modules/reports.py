@@ -105,7 +105,7 @@ def context(ctx: TenantContext = Depends(get_tenant)):
     o = ctx.org
     return {"org_id": o.id, "name": o.name, "type": o.type.value, "status": o.status.value, "plan": o.plan.code,
             "role": ctx.role.value, "branch_id": ctx.branch_id, "features": sorted(ctx.features),
-            "impersonating": ctx.impersonating}
+            "impersonating": ctx.impersonating, "live": o.went_live_at is not None}
 
 
 @router.get("/settings")
@@ -120,6 +120,10 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
     data = body.model_dump(exclude_unset=True)
     if "branding" in data and "white_label" not in ctx.features:
         raise forbidden("White-label branding needs the Premium plan")
+    if data.get("phone"):
+        data["phone"] = normalize_phone(data["phone"])
+    if data.get("email"):
+        data["email"] = data["email"].strip().lower()
     for k, v in data.items():
         setattr(ctx.org, k, v)
     ctx.db.commit()

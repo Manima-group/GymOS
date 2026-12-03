@@ -1,16 +1,18 @@
 "use client";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Dumbbell } from "lucide-react";
-import { api, auth } from "@/lib/api";
+import { AuthLayout } from "@/components/auth-layout";
 import { Button, ErrorBox, Field, Input, useSubmit } from "@/components/ui";
+import { api, auth } from "@/lib/api";
 import type { Me } from "@/lib/session";
 
 export default function Login() {
   const router = useRouter();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const { busy, error, run } = useSubmit();
 
   const submit = (e: React.FormEvent) => {
@@ -26,20 +28,28 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-        <div className="flex items-center gap-2 text-lg font-bold">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white"><Dumbbell className="h-5 w-5" /></span>Gym-OS
-        </div>
-        <h1 className="text-xl font-semibold">Log in to your gym</h1>
-        <Field label="Email or phone"><Input value={login} onChange={(e) => setLogin(e.target.value)} required autoComplete="username" /></Field>
-        <Field label="Password"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></Field>
-        <ErrorBox error={error} />
-        <Button className="w-full" loading={busy}>Log in</Button>
-        <p className="text-center text-sm text-slate-500">
-          Gym member? <Link href="/me" className="text-brand-600">Log in with OTP</Link> • New gym? <Link href="/signup" className="text-brand-600">Start trial</Link>
-        </p>
-      </form>
-    </div>
+    <AuthLayout>
+      <div className="rounded-[28px] bg-white p-7 shadow-lift ring-1 ring-slate-200/70 sm:p-9">
+        <h1 className="text-2xl font-bold">Welcome back</h1>
+        <p className="mt-1 text-[15px] text-slate-500">Log in to manage your gym.</p>
+        <form onSubmit={submit} className="mt-7 space-y-5">
+          <Field label="Email or mobile number"><Input value={login} onChange={(e) => setLogin(e.target.value)} required autoComplete="username" autoFocus placeholder="you@gym.in or 98xxxxxxxx" /></Field>
+          <Field label="Password">
+            <div className="relative">
+              <Input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" className="pr-11" />
+              <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute inset-y-0 right-3 text-slate-400 hover:text-slate-700">
+                {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </Field>
+          <ErrorBox error={error} />
+          <Button className="w-full" size="lg" loading={busy}>Log in <ArrowRight className="h-4 w-4" /></Button>
+        </form>
+      </div>
+      <div className="mt-6 grid gap-3 text-center text-sm sm:grid-cols-2">
+        <Link href="/signup" className="rounded-2xl bg-white/80 p-3.5 font-semibold text-slate-700 shadow-soft ring-1 ring-slate-200/70 transition hover:text-brand-700">New gym? <span className="text-brand-600">Start free trial</span></Link>
+        <Link href="/me" className="rounded-2xl bg-white/80 p-3.5 font-semibold text-slate-700 shadow-soft ring-1 ring-slate-200/70 transition hover:text-brand-700">Gym member? <span className="text-brand-600">Log in with OTP</span></Link>
+      </div>
+    </AuthLayout>
   );
 }

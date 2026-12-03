@@ -123,6 +123,9 @@ def qr_poster(branch_id: int, ctx: TenantContext = Depends(require("branches.rea
         d.text((460, 1460), "New here? Scan to enquire", font=_font(40), fill="#0F172A")
         d.text((460, 1520), "or book a free trial", font=_font(34), fill="#475569")
     d.text((W // 2, H - 50), "Powered by Gym-OS • Manima AI Tech Solutions", font=_font(26), fill="#94A3B8", anchor="mm")
+    if ctx.role == StaffRole.owner and not (ctx.org.setup_state or {}).get("qr_poster"):
+        ctx.org.setup_state = {**(ctx.org.setup_state or {}), "qr_poster": True}  # setup wizard step
+        ctx.db.commit()
     buf = io.BytesIO()
     img.save(buf, "PNG")
     return Response(buf.getvalue(), media_type="image/png",

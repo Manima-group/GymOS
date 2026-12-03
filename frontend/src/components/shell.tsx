@@ -1,89 +1,157 @@
 "use client";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Lock, LogOut, Menu, Rocket, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
-import { Dumbbell, Lock, LogOut, Menu, X } from "lucide-react";
+import { Logo } from "./brand";
+import { ProgressRing } from "./motion";
 import { cx } from "./ui";
 import { useSession } from "@/lib/session";
 
-export type NavItem = { href: string; label: string; icon: ComponentType<{ className?: string }>; feature?: string; roles?: string[] };
+export type NavItem = {
+  href: string; label: string; icon: ComponentType<{ className?: string }>;
+  feature?: string; roles?: string[];
+  /** Section heading the item is grouped under in the sidebar. */
+  group?: string;
+  /** Short plain-language hint shown under the label. */
+  hint?: string;
+  /** Only usable after the gym has finished setup and gone live. */
+  needsLive?: boolean;
+};
 
-export function Shell({ nav, title, children, extra }: { nav: NavItem[]; title: string; children: ReactNode; extra?: ReactNode }) {
+export type SetupProgress = { done: number; total: number; live: boolean } | null;
+
+export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; title: string; children: ReactNode; extra?: ReactNode; setup?: SetupProgress }) {
   const path = usePathname();
   const { me, org, has, logout } = useSession();
   const [open, setOpen] = useState(false);
   const visible = nav.filter((n) => !n.roles || (org && n.roles.includes(org.role)));
+  const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
+  const notLive = !!setup && !setup.live;
 
   const sidebar = (
-    <nav className="flex h-full flex-col gap-1 p-4">
-      <Link href="/" className="mb-6 flex items-center gap-2 px-2 text-lg font-bold text-white">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500"><Dumbbell className="h-5 w-5" /></span>
-        Gym-OS
-      </Link>
-      <div className="mb-3 px-2 text-xs uppercase tracking-wider text-slate-400">{title}</div>
-      {visible.map((n) => {
-        const locked = n.feature && !has(n.feature);
-        const active = n.href === path || (n.href !== "/app" && n.href !== "/admin" && path.startsWith(n.href));
-        return (
-          <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
-            className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
-              active ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}>
-            <n.icon className="h-4 w-4" />
-            <span className="flex-1">{n.label}</span>
-            {locked && <Lock className="h-3.5 w-3.5 text-slate-500" aria-label="Upgrade to unlock" />}
-          </Link>
-        );
-      })}
-      <div className="mt-auto space-y-3 border-t border-white/10 pt-4">
+    <nav className="flex h-full flex-col overflow-y-auto px-3 py-5">
+      <Logo href="/app" tone="light" className="mb-6 px-2" />
+      {notLive && setup && (
+        <Link href="/app/setup" onClick={() => setOpen(false)}
+          className="group mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-500/20 to-brand-500/5 p-3 ring-1 ring-brand-500/30 transition hover:ring-brand-400/60">
+          <ProgressRing value={setup.done / Math.max(1, setup.total)} size={44} stroke={5} className="text-brand-400">
+            <span className="text-[11px] font-bold text-white">{setup.done}/{setup.total}</span>
+          </ProgressRing>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold text-white">Finish setup</div>
+            <div className="text-xs text-brand-200/80">Then start your gym</div>
+          </div>
+          <ArrowRight className="h-4 w-4 text-brand-300 transition group-hover:translate-x-0.5" />
+        </Link>
+      )}
+      {!title ? null : <span className="sr-only">{title}</span>}
+      <div className="space-y-5">
+        {Object.entries(groups).map(([g, items]) => (
+          <div key={g}>
+            {g && <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{g}</div>}
+            <div className="space-y-0.5">
+              {items.map((n) => {
+                const planLocked = n.feature && !has(n.feature);
+                const setupLocked = n.needsLive && notLive;
+                const active = n.href === path || (n.href !== "/app" && n.href !== "/admin" && path.startsWith(n.href));
+                return (
+                  <Link key={n.href} href={n.href} onClick={() => setOpen(false)} title={n.hint}
+                    className={cx("relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      active ? "text-white" : "text-slate-400 hover:bg-white/5 hover:text-white", setupLocked && !active && "opacity-60")}>
+                    {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-white/10 ring-1 ring-white/10" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                    <n.icon className={cx("relative h-[18px] w-[18px]", active && "text-brand-400")} />
+                    <span className="relative flex-1">{n.label}</span>
+                    {(planLocked || setupLocked) && <Lock className="relative h-3.5 w-3.5 text-slate-500" aria-label={setupLocked ? "Opens after setup" : "Upgrade to unlock"} />}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-auto space-y-3 pt-6">
         {extra}
-        <div className="px-2 text-sm">
-          <div className="font-medium text-white">{me?.full_name}</div>
-          <div className="text-xs text-slate-400">{me?.email ?? me?.phone}</div>
+        <div className="flex items-center gap-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-slate-600 to-slate-800 text-sm font-bold text-white">
+            {(me?.full_name ?? "?").slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold text-white">{me?.full_name}</div>
+            <div className="truncate text-xs text-slate-400">{me?.email ?? me?.phone}</div>
+          </div>
+          <button onClick={logout} aria-label="Log out" title="Log out" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white">
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
-        <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-white/5">
-          <LogOut className="h-4 w-4" /> Log out
-        </button>
-        <div className="px-2 text-[11px] text-slate-500">Powered by Manima AI Tech Solutions</div>
+        <div className="px-2 text-[11px] text-slate-600">Powered by Manima AI Tech Solutions</div>
       </div>
     </nav>
   );
 
   return (
-    <div className="min-h-screen lg:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 bg-ink lg:block">{sidebar}</aside>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-ink">{sidebar}</aside>
-        </div>
-      )}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
-        <button aria-label="Menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
-        <span className="font-semibold">{org?.name ?? "Gym-OS"}</span>
+    <div className="min-h-screen lg:pl-72">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 bg-ink lg:block">{sidebar}</aside>
+      <AnimatePresence>
+        {open && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <motion.div className="absolute inset-0 bg-ink/60 backdrop-blur-sm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setOpen(false)} />
+            <motion.aside className="absolute inset-y-0 left-0 w-72 bg-ink shadow-2xl" initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }}
+              transition={{ type: "spring", stiffness: 400, damping: 40 }}>{sidebar}</motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <button aria-label="Menu" onClick={() => setOpen(!open)} className="rounded-xl p-1.5 hover:bg-slate-100">{open ? <X /> : <Menu />}</button>
+        <span className="flex-1 truncate font-display font-bold">{org?.name ?? "Gym-OS"}</span>
+        {notLive && <Link href="/app/setup" className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700"><Rocket className="h-3.5 w-3.5" />Setup {setup?.done}/{setup?.total}</Link>}
       </header>
-      <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">{children}</main>
+      <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-10">
+        <motion.div key={path} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+          {children}
+        </motion.div>
+      </main>
     </div>
   );
 }
 
-export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({ title, subtitle, action, eyebrow }: { title: string; subtitle?: string; action?: ReactNode; eyebrow?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
+        {eyebrow && <div className="mb-1.5 text-sm font-semibold text-brand-600">{eyebrow}</div>}
+        <h1 className="text-[28px] font-bold leading-tight tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+        {subtitle && <p className="mt-1.5 max-w-2xl text-[15px] text-slate-500">{subtitle}</p>}
       </div>
-      {action}
+      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }
 
 export function Locked({ feature }: { feature: string }) {
   return (
-    <div className="rounded-2xl border border-brand-100 bg-brand-50 p-8 text-center">
-      <Lock className="mx-auto h-8 w-8 text-brand-600" />
-      <h2 className="mt-3 font-semibold text-slate-900">This feature isn&apos;t on your plan yet</h2>
-      <p className="mt-1 text-sm text-slate-600">Upgrade to unlock <b>{feature.replaceAll("_", " ")}</b>. Contact Manima at business@manima.co.in.</p>
+    <div className="rounded-3xl bg-gradient-to-br from-brand-50 to-white p-10 text-center ring-1 ring-brand-100">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-brand-600 shadow-soft"><Lock className="h-7 w-7" /></span>
+      <h2 className="mt-4 text-lg font-bold text-slate-900">This isn&apos;t on your plan yet</h2>
+      <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">Upgrade to unlock <b>{feature.replaceAll("_", " ")}</b>. Contact Manima at business@manima.co.in.</p>
+    </div>
+  );
+}
+
+/** Shown in place of a page that only works after the gym has gone live. */
+export function SetupRequired({ what }: { what: string }) {
+  const { org } = useSession();
+  const owner = org?.role === "owner";
+  return (
+    <div className="mx-auto max-w-xl rounded-3xl bg-white p-10 text-center shadow-soft ring-1 ring-slate-200/70">
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-glow"><Rocket className="h-8 w-8" /></span>
+      <h2 className="mt-5 text-2xl font-bold text-slate-900">Your gym isn&apos;t open yet</h2>
+      <p className="mx-auto mt-2 max-w-sm text-[15px] text-slate-500">
+        {owner ? <>Finish a few quick setup steps and press <b>Start your gym</b>. Then you can use {what}.</>
+          : <>Your gym owner is still finishing setup. {what[0].toUpperCase() + what.slice(1)} will open as soon as the gym starts.</>}
+      </p>
+      {owner && <Link href="/app/setup" className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-b from-brand-500 to-brand-600 px-5 text-sm font-semibold text-white shadow-glow transition active:scale-[0.97]">Continue setup <ArrowRight className="h-4 w-4" /></Link>}
     </div>
   );
 }

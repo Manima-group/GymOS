@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, auth } from "@/lib/api";
-import { Button, ErrorBox, Field, Input, useSubmit } from "./ui";
+import { AffixInput, Button, ErrorBox, Field, Input, useSubmit } from "./ui";
 
 /** Phone + OTP login for gym members. */
 export function OtpLogin({ onDone }: { onDone: () => void }) {
@@ -26,15 +26,15 @@ export function OtpLogin({ onDone }: { onDone: () => void }) {
       });
     }}>
       <Field label="Mobile number registered at your gym">
-        <Input inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required disabled={sent} placeholder="98xxxxxxxx" />
+        <AffixInput prefix="+91" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required disabled={sent} placeholder="98xxxxxxxx" />
       </Field>
       {sent && (
         <Field label="Enter the 6-digit OTP" hint={devOtp ? `Dev mode OTP: ${devOtp}` : "Sent by SMS"}>
-          <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+          <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required autoFocus className="text-center font-mono text-2xl tracking-[0.5em]" />
         </Field>
       )}
       <ErrorBox error={error} />
-      <Button className="w-full" loading={busy}>{sent ? "Verify & continue" : "Send OTP"}</Button>
+      <Button className="w-full" size="lg" loading={busy}>{sent ? "Verify & continue" : "Send OTP"}</Button>
       {sent && <button type="button" className="w-full text-sm text-slate-500" onClick={() => { setSent(false); setCode(""); }}>Change number</button>}
     </form>
   );

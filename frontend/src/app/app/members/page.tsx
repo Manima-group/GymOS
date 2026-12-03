@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Search, Users } from "lucide-react";
 import { Locked, PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Input, Spinner, Table, Td, cx, useLoad } from "@/components/ui";
 import { AddMember, SubBadge, type Sub } from "@/components/members";
@@ -20,23 +20,24 @@ export default function Members() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const list = useLoad(() => api("/members", { params: { q, membership: filter, page } }), [q, filter, page]);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("add")) setOpen(true); }, []);
   if (!has("members")) return <Locked feature="members" />;
 
   return (
     <>
-      <PageHeader title="Members" subtitle={list.data ? `${list.data.total} members` : undefined}
+      <PageHeader title="Members" subtitle={list.data ? `${list.data.total} members. Tap a member to renew, take a payment or freeze.` : undefined}
         action={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add member</Button>} />
       <Card>
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
             <Input aria-label="Search" placeholder="Search name, phone or member ID" className="pl-9" value={q}
               onChange={(e) => { setQ(e.target.value); setPage(1); }} />
           </div>
           <div className="flex gap-1 overflow-x-auto">
             {FILTERS.map(([v, l]) => (
               <button key={v} onClick={() => { setFilter(v); setPage(1); }}
-                className={cx("whitespace-nowrap rounded-lg px-3 py-2 text-sm", filter === v ? "bg-ink text-white" : "text-slate-600 hover:bg-slate-100")}>{l}</button>
+                className={cx("whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition", filter === v ? "bg-ink text-white shadow-soft" : "text-slate-600 hover:bg-slate-100")}>{l}</button>
             ))}
           </div>
         </div>
@@ -45,7 +46,7 @@ export default function Members() {
           <>
             <Table head={["Member", "Phone", "Plan", "Ends", "Status"]}>
               {list.data.items.map((m: Member) => (
-                <tr key={m.id} className="cursor-pointer hover:bg-slate-50" onClick={() => router.push(`/app/members/${m.id}`)}>
+                <tr key={m.id} className="cursor-pointer" onClick={() => router.push(`/app/members/${m.id}`)}>
                   <Td><div className="font-medium">{m.full_name}</div><div className="text-xs text-slate-500">{m.member_code}</div></Td>
                   <Td>{m.phone}</Td>
                   <Td>{m.subscription?.plan_name ?? "—"}</Td>
@@ -61,7 +62,11 @@ export default function Members() {
               </div>
             )}
           </>
-        ) : <Empty>No members found. Add your first member to get started.</Empty>}
+        ) : q || filter ? <Empty icon={Search} title="No one matches">Try a different name, phone number or filter.</Empty> : (
+          <Empty icon={Users} title="No members yet" action={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Add your first member</Button>}>
+            Add a member, pick their plan and take the payment in one go.
+          </Empty>
+        )}
       </Card>
       <AddMember open={open} onClose={() => setOpen(false)} onDone={(id) => router.push(`/app/members/${id}?new=1`)} />
     </>

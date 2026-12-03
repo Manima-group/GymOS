@@ -79,13 +79,27 @@ def new_api(client) -> Api:
     return Api(client)
 
 
-def signup(client, gym="Power Fit", email="owner@pf.in", phone="9000000001", plan="basic", area="Kukatpally"):
+def finish_setup(api: "Api") -> None:
+    """Complete the setup wizard the way an owner would, then start the gym."""
+    b = api.get("/branches").json()[0]
+    assert api.patch(f"/branches/{b['id']}", {"address": "Main road"}).status_code == 200
+    assert api.post("/membership-plans", {"name": "Starter", "duration_days": 30, "price": 1000}).status_code == 201
+    for step in ("profile", "receipts", "qr_poster"):
+        assert api.post(f"/setup/steps/{step}/complete").status_code == 200
+    r = api.post("/setup/go-live")
+    assert r.status_code == 200 and r.json()["live"], r.text
+
+
+def signup(client, gym="Power Fit", email="owner@pf.in", phone="9000000001", plan="basic", area="Kukatpally",
+           live=True):
     r = client.post(API + "/public/signup", json={
         "gym_name": gym, "owner_name": "Ravi Kumar", "email": email, "phone": phone, "password": "OwnerPass123",
         "plan_code": plan, "area": area})
     assert r.status_code == 201, r.text
     api = Api(client).login(email, "OwnerPass123")
     api.org_id = r.json()["org_id"]
+    if live:
+        finish_setup(api)
     return api
 
 

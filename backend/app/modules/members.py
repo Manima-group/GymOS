@@ -9,6 +9,7 @@ from app.core.deps import TenantContext, require
 from app.core.entitlements import check_limit
 from app.core.sequences import next_seq
 from app.core.utils import normalize_phone
+from app.core.setup import ensure_live
 from app.models import (
     Attendance, Branch, Lead, Member, MemberStatus, MemberSubscription, Payment, SubscriptionStatus,
 )
@@ -114,6 +115,7 @@ def list_members(
 
 @router.post("/members", status_code=201)
 def create_member(body: MemberIn, ctx: TenantContext = Depends(require("members.write", "members"))):
+    ensure_live(ctx.org)
     branch_id = body.home_branch_id or ctx.branch_id
     if branch_id is None:
         branch_id = ctx.db.scalar(select(Branch.id).where(Branch.org_id == ctx.org_id).order_by(Branch.id).limit(1))
