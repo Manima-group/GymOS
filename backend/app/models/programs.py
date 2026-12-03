@@ -2,7 +2,9 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin, utcnow
@@ -86,3 +88,56 @@ class ClassBooking(Base, TimestampMixin):
     class_id: Mapped[int] = mapped_column(ForeignKey("gym_classes.id", ondelete="CASCADE"), index=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="booked")  # booked | waitlisted | cancelled | attended | no_show
+
+
+class WorkoutTemplate(Base, TimestampMixin):
+    """Gym's library of workout or diet plans that trainers assign (and tweak) per member.
+
+    content (workout): {"days": [{"title": "Day 1 - Chest", "items": [{"name", "sets", "reps", "rest", "notes"}]}]}
+    content (diet):    {"meals": [{"title": "Breakfast", "time": "8:00 AM", "items": ["2 boiled eggs", ...]}]}
+    """
+    __tablename__ = "workout_templates"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # workout | diet
+    name: Mapped[str] = mapped_column(String(120))
+    level: Mapped[str] = mapped_column(String(20), default="beginner")
+    goal: Mapped[str] = mapped_column(String(40), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    content: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class MemberPlan(Base, TimestampMixin):
+    """A workout or diet plan given to one member (a copy, so edits don't change the library)."""
+    __tablename__ = "member_plans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
+    template_id: Mapped[int | None] = mapped_column(ForeignKey("workout_templates.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(120))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    content: Mapped[dict] = mapped_column(JSON, default=dict)
+    start_date: Mapped[date] = mapped_column(Date, default=date.today)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    assigned_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class Measurement(Base, TimestampMixin):
+    """Body progress check-in (weight, body fat, inches)."""
+    __tablename__ = "measurements"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
+    measured_on: Mapped[date] = mapped_column(Date, default=date.today)
+    weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    height_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    body_fat_percent: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    chest_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    waist_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    hips_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    arms_cm: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    notes: Mapped[str] = mapped_column(Text, default="")
+    recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

@@ -73,8 +73,21 @@ Payments now include `status` (paid/refunded/void), `refunded_amount`, `net_amou
 | GET | /me/classes?days=7 | | member app timetable with `my_booking` |
 | POST | /me/classes/{id}/book, /me/classes/{id}/cancel | | waitlist auto-promotes |
 
+## Workouts & diet — feature `workouts`
+| GET | /workout-templates?kind=workout\|diet | | library |
+| POST | /workout-templates/starter | | adds 2 workouts + 2 Indian diet plans (idempotent) |
+| POST/PATCH | /workout-templates, /workout-templates/{id} | kind, name, level, goal, description, content | |
+| POST | /members/{id}/plans | template_id (or kind+title+content), notes, replace_current=true | |
+| GET | /members/{id}/plans?include_old= | | |
+| PATCH | /member-plans/{id} | title, content, notes, is_active | tweak member's copy |
+| POST/GET | /members/{id}/measurements | weight_kg, height_cm, body_fat_percent, chest/waist/hips/arms_cm | GET has `progress` (start/latest/change) and BMI |
+| DELETE | /measurements/{id} | | |
+| GET | /me/plans | | member app: workout, diet, measurements, progress per gym |
+Content shape: workout `{"days":[{"title","items":[{"name","sets","reps","rest","notes"}]}]}`,
+diet `{"meals":[{"title","time","items":["…"]}]}`.
+
 ## Manima admin
 | GET | /platform/integrations | | which providers are configured, missing templates, webhook URL |
 New feature keys (all off in every plan): `online_payments`, `member_import`, `upi_qr`,
-`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`. Descriptions are seeded into
+`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`, `workouts`. Descriptions are seeded into
 `features.description`.

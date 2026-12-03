@@ -7,5 +7,5 @@ from app.models.platform import (  # noqa: F401
     AuditLog, Feature, Organization, OrgFeatureOverride, OrgStatus, OrgType, Plan, PlanFeature, SaasInvoice,
 )
 from app.models.programs import (  # noqa: F401
-    ClassBooking, GymClass, PtPackage, PtSession, PtSubscription,
+    ClassBooking, GymClass, Measurement, MemberPlan, PtPackage, PtSession, PtSubscription, WorkoutTemplate,
 )

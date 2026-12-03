@@ -20,7 +20,7 @@ FEATURES: dict[str, tuple[str, str]] = {
     "multi_branch_dashboard": ("Consolidated multi-branch dashboard", "growth"),
     "reports_advanced": ("Advanced reports (revenue, renewals, plans, attendance)", "growth"),
     "data_export": ("CSV/Excel export", "growth"),
-    "workouts": ("Workout & diet plans (coming soon)", "premium"),
+    "workouts": ("Workout & diet plans, body progress", "premium"),
     "expenses": ("Expenses & profit/loss", "premium"),
     "pos": ("POS / inventory (coming soon)", "premium"),
     "qr_rotating": ("Rotating anti-cheat QR", "premium"),
@@ -36,7 +36,7 @@ FEATURES: dict[str, tuple[str, str]] = {
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
-          "reports_advanced", "trainers", "classes"]
+          "reports_advanced", "trainers", "classes", "workouts"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -55,6 +55,8 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
                 "sessions from their phone; per-trainer sessions and PT revenue.",
     "classes": "Schedule classes (one-off or weekly), members book from the app with a waitlist; desk marks "
                "attendance; cancelled classes message everyone booked.",
+    "workouts": "Library of workout and Indian diet plans (starter set included); trainers assign and tweak "
+                "a plan per member; weight/inches progress; members see it all in the app.",
     "data_export": "Download members and payments as Excel.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
@@ -65,7 +67,7 @@ _PLUS = _BASIC + [
     "reminders_sms", "membership_freeze", "crm",
     "staff_attendance", "multi_branch_dashboard", "data_export",
 ]
-_PREMIUM = _PLUS + ["reminders_whatsapp", "workouts", "pos", "qr_rotating", "geofence", "white_label"]
+_PREMIUM = _PLUS + ["reminders_whatsapp", "pos", "qr_rotating", "geofence", "white_label"]
 
 DEFAULT_PLANS = [
     {
