@@ -10,6 +10,14 @@ from app.modules import (
 )
 
 settings = get_settings()
+if settings.sentry_dsn:  # error tracking (optional): pip install sentry-sdk and set SENTRY_DSN
+    try:
+        import sentry_sdk
+        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.environment, send_default_pii=False,
+                        traces_sample_rate=0.0)
+    except ImportError:
+        import logging
+        logging.getLogger("gymos").warning("SENTRY_DSN is set but sentry-sdk isn't installed")
 app = FastAPI(title="Gym-OS API", version="0.1.0",
               description="Multi-tenant gym management SaaS — powered by Manima AI Tech Solutions",
               docs_url=None if settings.is_prod else "/docs")

@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     trust_proxy: bool = False
     trusted_proxy_hops: int = 1  # proxies in front of the API that append to X-Forwarded-For (Caddy/Nginx = 1)
 
+    # Manima admin accounts must use two-step login (authenticator app). Always on in production.
+    require_admin_2fa: bool = False
+
+    # Error tracking (optional): Sentry DSN. No personal data is sent.
+    sentry_dsn: str = ""
+
     # Largest request body accepted (bytes). Member import uploads get their own 6 MB allowance.
     max_body_bytes: int = 1_000_000
 
@@ -94,6 +100,7 @@ def get_settings() -> Settings:
         if s.jwt_secret.startswith("dev-only") or len(s.jwt_secret) < 32:
             raise RuntimeError("Set a strong JWT_SECRET (32+ chars) in production")
         s.otp_dev_echo = False
+        s.require_admin_2fa = True
         if "*" in s.cors_origins:
             raise RuntimeError("CORS_ORIGINS must list your web app's exact address in production, not *")
     return s

@@ -13,10 +13,11 @@ from app.core.deps import get_current_user
 from app.core.utils import normalize_phone
 from app.core.ratelimit import current_count, enforce, limit_ip
 from app.core.security import (
-    create_access_token, create_refresh_token, decode_token, generate_otp, hash_otp, hash_password,
-    token_is_stale, verify_password,
+    create_access_token, create_mfa_token, create_refresh_token, decode_token, generate_otp, hash_otp,
+    hash_password, session_claims, token_is_stale, verify_password,
 )
-from app.models import Member, Organization, OtpCode, PasswordReset, User
+from app.core import totp
+from app.models import AuditLog, Member, Organization, OtpCode, PasswordReset, User
 from app.modules.notify import send_otp, send_now
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -78,14 +79,28 @@ def _set_password(db: Session, user: User, new_password: str) -> None:
     user.password_changed_at = utcnow()  # signs out every other device
 
 
-def issue_tokens(db: Session, user: User) -> TokenOut:
+def _tokens(user: User, mfa: bool) -> TokenOut:
+    claims = {**session_claims(user), **({"mfa": True} if mfa else {})}
+    return TokenOut(access_token=create_access_token(user.id, claims),
+                    refresh_token=create_refresh_token(user.id, extra=claims))
+
+
+def issue_tokens(db: Session, user: User, mfa: bool = False) -> TokenOut:
     user.last_login_at = utcnow()
     db.commit()
-    return TokenOut(access_token=create_access_token(user.id, password_changed_at=user.password_changed_at),
-                    refresh_token=create_refresh_token(user.id, user.password_changed_at))
+    return _tokens(user, mfa)
 
 
-@router.post("/login", response_model=TokenOut, dependencies=[limit_ip("login", 30, 300)])
+def sign_in(db: Session, user: User) -> dict:
+    """First factor done (password, SMS code or reset code). With two-step login on, hand back a short-lived
+    challenge instead of tokens; the authenticator code is exchanged for tokens at /auth/2fa/verify."""
+    if user.two_factor_enabled:
+        db.commit()
+        return {"mfa_required": True, "mfa_token": create_mfa_token(user.id, session_claims(user))}
+    return issue_tokens(db, user).model_dump()
+
+
+@router.post("/login", dependencies=[limit_ip("login", 30, 300)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
     fail_key = f"login_fail:id:{_ident(body.login)}"
     if get_settings().rate_limit_enabled and current_count(fail_key, LOGIN_FAIL_WINDOW) >= LOGIN_FAIL_LIMIT:
@@ -96,7 +111,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
         enforce(fail_key, LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW)  # counts failures only
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
-    return issue_tokens(db, user)
+    return sign_in(db, user)
 
 
 @router.post("/refresh", response_model=TokenOut)
@@ -106,10 +121,9 @@ def refresh(body: RefreshIn, db: Session = Depends(get_db)):
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
     user = db.get(User, int(payload["sub"]))
-    if not user or not user.is_active or token_is_stale(payload, user.password_changed_at):
+    if not user or not user.is_active or token_is_stale(payload, user.password_changed_at, user.token_version):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired. Please log in again.")
-    return TokenOut(access_token=create_access_token(user.id, password_changed_at=user.password_changed_at),
-                    refresh_token=create_refresh_token(user.id, user.password_changed_at))
+    return _tokens(user, bool(payload.get("mfa")))
 
 
 @router.post("/otp/request", dependencies=[limit_ip("otp_req", 10, 600)])
@@ -137,7 +151,7 @@ def otp_request(body: OtpRequestIn, db: Session = Depends(get_db)):
     return resp
 
 
-@router.post("/otp/verify", response_model=TokenOut, dependencies=[limit_ip("otp_verify", 30, 600)])
+@router.post("/otp/verify", dependencies=[limit_ip("otp_verify", 30, 600)])
 def otp_verify(body: OtpVerifyIn, db: Session = Depends(get_db)):
     phone = normalize_phone(body.phone)
     otp = db.scalar(select(OtpCode).where(OtpCode.phone == phone, OtpCode.used.is_(False))
@@ -167,7 +181,7 @@ def otp_verify(body: OtpVerifyIn, db: Session = Depends(get_db)):
     for m in members:  # link member profiles across gyms to this login
         if m.user_id is None:
             m.user_id = user.id
-    return issue_tokens(db, user)
+    return sign_in(db, user)
 
 
 @router.post("/password/change", response_model=TokenOut)
@@ -180,7 +194,7 @@ def change_password(body: PasswordChangeIn, user: User = Depends(get_current_use
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "New password must be different")
     _set_password(db, user, body.new_password)
     db.commit()
-    return issue_tokens(db, user)
+    return issue_tokens(db, user, mfa=getattr(user, "_token_mfa", False))
 
 
 @router.post("/password/forgot", dependencies=[limit_ip("pwd_forgot", 10, 900)])
@@ -210,7 +224,7 @@ def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
     return resp
 
 
-@router.post("/password/reset", response_model=TokenOut, dependencies=[limit_ip("pwd_reset", 20, 900)])
+@router.post("/password/reset", dependencies=[limit_ip("pwd_reset", 20, 900)])
 def reset_password(body: ResetIn, db: Session = Depends(get_db)):
     user = _find_user(db, body.login)
     pr = db.scalar(select(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used.is_(False))
@@ -224,7 +238,7 @@ def reset_password(body: ResetIn, db: Session = Depends(get_db)):
     pr.used = True
     _set_password(db, user, body.new_password)
     db.commit()
-    return issue_tokens(db, user)
+    return sign_in(db, user)  # a reset code never skips the authenticator step
 
 
 @router.get("/me")
@@ -247,4 +261,119 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return {
         "id": user.id, "full_name": user.full_name, "email": user.email, "phone": user.phone,
         "is_platform_admin": user.is_platform_admin, "staff_of": orgs, "member_of": memberships,
+        "two_factor_enabled": user.two_factor_enabled,
     }
+
+
+# ---------------- sign out everywhere ----------------
+@router.post("/logout-all")
+def logout_all(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Lost phone, shared computer, staff member left: every login of this account ends now, this one too."""
+    user.token_version = (user.token_version or 0) + 1
+    db.add(AuditLog(user_id=user.id, action="auth.logout_all", entity="user", entity_id=str(user.id), data={}))
+    db.commit()
+    return {"ok": True}
+
+
+# ---------------- two-step login (authenticator app) ----------------
+class MfaVerifyIn(BaseModel):
+    mfa_token: str = Field(max_length=2000)
+    code: str = Field(min_length=6, max_length=12, description="6-digit app code or an 8-digit backup code")
+
+
+class PasswordIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+class DisableIn(PasswordIn, CodeIn):
+    pass
+
+
+def _check_second_factor(db: Session, user: User, code: str) -> bool:
+    """An authenticator code (not reused) or an unused backup code."""
+    secret = totp.unseal(user.totp_secret_enc or "")
+    if secret:
+        step = totp.verify(secret, code, user.totp_last_step)
+        if step is not None:
+            user.totp_last_step = step
+            return True
+    digits = "".join(c for c in code if c.isdigit())
+    if len(digits) == 8 and user.backup_codes:
+        h = totp.hash_backup(digits)
+        if h in user.backup_codes:
+            user.backup_codes = [c for c in user.backup_codes if c != h]  # each backup code works once
+            return True
+    return False
+
+
+@router.post("/2fa/verify", dependencies=[limit_ip("mfa_verify", 30, 600)])
+def mfa_verify(body: MfaVerifyIn, db: Session = Depends(get_db)):
+    try:
+        payload = decode_token(body.mfa_token, "mfa")
+    except jwt.PyJWTError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login expired. Please enter your password again.")
+    user = db.get(User, int(payload["sub"]))
+    if not user or not user.is_active or not user.two_factor_enabled or \
+            token_is_stale(payload, user.password_changed_at, user.token_version):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login expired. Please enter your password again.")
+    enforce(f"mfa:user:{user.id}", 6, 900, "Too many wrong codes. Wait 15 minutes and try again.")
+    if not _check_second_factor(db, user, body.code):
+        db.commit()
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong code. Check the time on your phone and try again.")
+    return issue_tokens(db, user, mfa=True)
+
+
+@router.get("/2fa")
+def mfa_status(user: User = Depends(get_current_user)):
+    return {"enabled": user.two_factor_enabled, "enabled_at": user.totp_enabled_at,
+            "backup_codes_left": len(user.backup_codes or []),
+            "required": user.is_platform_admin and get_settings().require_admin_2fa}
+
+
+@router.post("/2fa/setup")
+def mfa_setup(body: PasswordIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Step 1: a new secret to scan into the authenticator app. Nothing changes until /2fa/enable."""
+    enforce(f"pwd_check:user:{user.id}", 10, 900)
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is incorrect")
+    secret = totp.new_secret()
+    user.totp_pending_enc = totp.seal(secret)
+    db.commit()
+    account = user.email or user.phone or str(user.id)
+    return {"secret": secret, "otpauth_uri": totp.otpauth_uri(secret, account)}
+
+
+@router.post("/2fa/enable")
+def mfa_enable(body: CodeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Step 2: prove the app is set up by typing its current code. Returns one-time backup codes, shown once."""
+    enforce(f"mfa_enable:user:{user.id}", 10, 900)
+    secret = totp.unseal(user.totp_pending_enc or "")
+    step = totp.verify(secret, body.code) if secret else None
+    if step is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code didn't match. Scan the QR again and retry.")
+    codes = totp.new_backup_codes()
+    user.totp_secret_enc, user.totp_pending_enc = user.totp_pending_enc, None
+    user.totp_enabled_at, user.totp_last_step = utcnow(), step
+    user.backup_codes = [totp.hash_backup(c) for c in codes]
+    db.add(AuditLog(user_id=user.id, action="auth.2fa_enable", entity="user", entity_id=str(user.id), data={}))
+    tokens = issue_tokens(db, user, mfa=True)
+    return {"enabled": True, "backup_codes": [f"{c[:4]}-{c[4:]}" for c in codes], **tokens.model_dump()}
+
+
+@router.post("/2fa/disable")
+def mfa_disable(body: DisableIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    enforce(f"pwd_check:user:{user.id}", 10, 900)
+    if not user.two_factor_enabled:
+        return {"enabled": False}
+    if not verify_password(body.password, user.password_hash) or not _check_second_factor(db, user, body.code):
+        db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password or code is incorrect")
+    user.totp_secret_enc = user.totp_pending_enc = None
+    user.totp_enabled_at, user.totp_last_step, user.backup_codes = None, None, None
+    db.add(AuditLog(user_id=user.id, action="auth.2fa_disable", entity="user", entity_id=str(user.id), data={}))
+    db.commit()
+    return {"enabled": False}

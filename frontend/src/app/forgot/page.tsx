@@ -23,7 +23,12 @@ export default function ForgotPassword() {
     run(async () => {
       if (!sent) { setSent(await api("/auth/password/forgot", { body: { login }, org: false })); return; }
       auth.clear();
-      auth.set(await api("/auth/password/reset", { body: { login, code, new_password: pw }, org: false }));
+      const r = await api("/auth/password/reset", { body: { login, code, new_password: pw }, org: false });
+      if (r.mfa_required) {  // two-step login stays on: log in with the new password + app code
+        toast.success("Password changed", "Now log in with your new password and your authenticator code.");
+        router.push("/login"); return;
+      }
+      auth.set(r);
       toast.success("Password changed", "You're logged in.");
       const me = await api<Me>("/auth/me", { org: false });
       if (me.staff_of.length) { auth.setOrg(me.staff_of[0].org_id); router.push("/app"); }

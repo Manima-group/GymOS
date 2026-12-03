@@ -18,6 +18,9 @@ API = "/api/v1"
 def schema():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    from app.core import rls
+    with engine.begin() as c:  # the whole suite runs with the database's row-level security switched on
+        rls.install(c)
     yield
 
 

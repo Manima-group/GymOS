@@ -214,3 +214,18 @@ def edit_staff(staff_id: int, body: StaffPatch, ctx: TenantContext = Depends(req
           changes={k: str(v) for k, v in data.items()})
     ctx.db.commit()
     return staff_out(ou)
+
+
+@router.post("/staff/{staff_id}/sign-out")
+def sign_out_staff(staff_id: int, ctx: TenantContext = Depends(require("staff.write"))):
+    """End every login of this staff member right away (lost phone, left the job). They can log in again
+    unless you also switch them off."""
+    ou = ctx.db.get(OrgUser, staff_id)
+    if not ou or ou.org_id != ctx.org_id:
+        raise HTTPException(404, "Staff not found")
+    if ou.role == StaffRole.owner:
+        raise forbidden("Use \u201cSign out all devices\u201d in your own account instead")
+    ou.user.token_version = (ou.user.token_version or 0) + 1
+    audit(ctx.db, "staff.sign_out", user_id=ctx.user.id, org_id=ctx.org_id, entity="org_user", entity_id=ou.id)
+    ctx.db.commit()
+    return {"ok": True}

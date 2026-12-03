@@ -13,6 +13,7 @@ export type StaffOrg = {
 export type Me = {
   id: number; full_name: string; email: string | null; phone: string | null; is_platform_admin: boolean;
   staff_of: StaffOrg[]; member_of: { member_id: number; org_id: number; org_name: string }[];
+  two_factor_enabled?: boolean;
 };
 
 type Ctx = { me: Me | null; org: StaffOrg | null; has: (f: string) => boolean; switchOrg: (id: number) => void; logout: () => void; reload: () => Promise<void> };

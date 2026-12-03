@@ -13,19 +13,47 @@ export default function Login() {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const { busy, error, run } = useSubmit();
+
+  const enter = async (tokens: { access_token: string; refresh_token: string }) => {
+    auth.set(tokens);
+    const me = await api<Me>("/auth/me", { org: false });
+    if (me.staff_of.length) { auth.setOrg(me.staff_of[0].org_id); router.push("/app"); }
+    else if (me.is_platform_admin) router.push("/admin");
+    else router.push("/me");
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
       auth.clear();
-      auth.set(await api("/auth/login", { body: { login, password }, org: false }));
-      const me = await api<Me>("/auth/me", { org: false });
-      if (me.staff_of.length) { auth.setOrg(me.staff_of[0].org_id); router.push("/app"); }
-      else if (me.is_platform_admin) router.push("/admin");
-      else router.push("/me");
+      const r = await api("/auth/login", { body: { login, password }, org: false });
+      if (r.mfa_required) { setMfaToken(r.mfa_token); setPassword(""); return; }  // two-step login: ask for the app code
+      await enter(r);
     });
   };
+
+  const verify = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(async () => { await enter(await api("/auth/2fa/verify", { body: { mfa_token: mfaToken, code }, org: false })); });
+  };
+
+  if (mfaToken) return (
+    <AuthLayout>
+      <div className="rounded-[28px] bg-white p-7 shadow-lift ring-1 ring-slate-200/70 sm:p-9">
+        <h1 className="text-2xl font-bold">Enter your code</h1>
+        <p className="mt-1 text-[15px] text-slate-500">Open your authenticator app and type the 6-digit code for Gym-OS. Lost your phone? Use one of your backup codes.</p>
+        <form onSubmit={verify} className="mt-7 space-y-5">
+          <Field label="Code"><Input value={code} onChange={(e) => setCode(e.target.value)} required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={12} className="font-mono tracking-widest" placeholder="123456" /></Field>
+          <ErrorBox error={error} />
+          <Button className="w-full" size="lg" loading={busy}>Log in <ArrowRight className="h-4 w-4" /></Button>
+          <button type="button" className="w-full text-sm font-semibold text-slate-500" onClick={() => { setMfaToken(null); setCode(""); }}>Back</button>
+        </form>
+      </div>
+    </AuthLayout>
+  );
 
   return (
     <AuthLayout>

@@ -4,6 +4,7 @@ import {
   Bell, CheckCircle2, Circle, CreditCard, ExternalLink, KeyRound, Lock, Mail, MessageCircle, Puzzle, QrCode, Receipt, Smartphone, Store,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
+import { SignOutEverywhereCard, TwoStepCard } from "@/components/security";
 import { PageHeader } from "@/components/shell";
 import { toast } from "@/components/toast";
 import {
@@ -43,7 +44,7 @@ export default function Settings() {
           {tab === "payments" && <PaymentsAndMessages />}
           {tab === "features" && <ExtraFeatures />}
           {tab === "plan" && <GymOsPlan />}
-          {tab === "account" && <ChangePassword />}
+          {tab === "account" && <div className="space-y-6"><ChangePassword /><TwoStepCard /><SignOutEverywhereCard /></div>}
           {tab === "log" && <MessageLog />}
         </motion.div>
       </div>

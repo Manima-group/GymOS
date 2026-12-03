@@ -10,6 +10,13 @@ from app.modules.notify import TEMPLATES, provider_ready
 router = APIRouter(prefix="/platform/integrations", tags=["platform"], dependencies=[Depends(require_platform_admin)])
 
 
+def _rls_on() -> bool:
+    from app.core import rls
+    from app.core.db import engine
+    with engine.connect() as c:
+        return rls.available(c)
+
+
 @router.get("")
 def integration_status():
     s = get_settings()
@@ -33,5 +40,10 @@ def integration_status():
                                   "pay their Gym-OS subscription online."},
         "gym_secrets": {"ready": secrets_available(),
                         "help": "Set SECRETS_KEY (long random string) so gyms can connect their own Razorpay."},
+        "row_level_security": {"ready": _rls_on(),
+                               "help": "Installed by 'alembic upgrade head'. If it shows as off, the database user "
+                                       "can't create roles: grant CREATEROLE, then run python -m app.core.rls_install."},
+        "error_tracking": {"provider": "sentry" if s.sentry_dsn else "", "ready": bool(s.sentry_dsn),
+                           "help": "Set SENTRY_DSN (free at sentry.io) and restart the API."},
         "templates": TEMPLATES,
     }
