@@ -19,7 +19,7 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "dark" | "soft";
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; size?: "sm" | "md" | "lg" };
 
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-glow hover:from-brand-600 hover:to-brand-700 hover:-translate-y-px ring-1 ring-inset ring-white/10",
+  primary: "bg-gradient-to-b from-brand-500 to-brand-600 text-[var(--brand-contrast)] shadow-glow hover:from-brand-600 hover:to-brand-700 hover:-translate-y-px ring-1 ring-inset ring-white/10",
   secondary: "bg-white text-slate-800 ring-1 ring-inset ring-slate-200 shadow-soft hover:bg-brand-50 hover:text-brand-700 hover:ring-brand-300",
   ghost: "text-slate-600 hover:bg-brand-50 hover:text-brand-700",
   danger: "bg-red-600 text-white shadow-sm hover:bg-red-700",

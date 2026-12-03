@@ -8,6 +8,7 @@ import { SetupRequired, Shell, type NavItem } from "@/components/shell";
 import { Badge, Select, statusLabel, statusTone } from "@/components/ui";
 import { ROLE_LABEL, SessionProvider, useSession } from "@/lib/session";
 import { SetupProvider, useSetup } from "@/lib/setup";
+import { applyTheme } from "@/lib/theme";
 
 const NAV: NavItem[] = [
   { href: "/app/setup", label: "Setup guide", icon: Rocket, roles: ["owner"], group: "Get started" },
@@ -32,7 +33,7 @@ function OrgSwitcher() {
   const { me, org, switchOrg } = useSession();
   if (!org) return null;
   return (
-    <div className="space-y-2 rounded-2xl bg-white/[0.05] p-3 ring-1 ring-white/[0.08]">
+    <div className="space-y-2 side-card rounded-2xl p-3">
       {me && me.staff_of.length > 1 && (
         <Select aria-label="Switch gym" value={org.org_id} onChange={(e) => { switchOrg(Number(e.target.value)); location.href = "/app"; }}
           className="h-9 bg-white/10 text-white ring-white/10">
@@ -44,7 +45,7 @@ function OrgSwitcher() {
         <Badge tone="orange">{statusLabel(org.plan)} plan</Badge>
         {org.status !== "active" && <Badge tone={statusTone(org.status)}>{statusLabel(org.status)}</Badge>}
       </div>
-      <div className="text-xs text-slate-400">You are: {ROLE_LABEL[org.role]}</div>
+      <div className="side-muted text-xs">You are: {ROLE_LABEL[org.role]}</div>
     </div>
   );
 }
@@ -57,6 +58,11 @@ function Inner({ children }: { children: React.ReactNode }) {
   const live = setup ? setup.live : org?.live !== false;
   const item = NAV.find((n) => n.href === path) ?? NAV.filter((n) => n.href !== "/app" && path.startsWith(n.href))[0];
   const gated = !live && item?.needsLive;
+
+  useEffect(() => {
+    applyTheme(org?.theme);
+    return () => applyTheme(null);
+  }, [org?.theme]);
 
   useEffect(() => {
     // A new gym lands on the setup guide instead of an empty dashboard.

@@ -13,6 +13,7 @@ import {
 } from "@/components/admin/copy";
 import { cx, useLoad } from "@/components/ui";
 import { api, auth, fmtDate, fmtTime } from "@/lib/api";
+import type { ThemeAdmin } from "./appearance";
 
 /* ---------------- Types ---------------- */
 type Attn = { level: "danger" | "warn" | "info"; code: string; text: string };
@@ -29,6 +30,7 @@ export type Detail = {
     steps: { key: string; title: string; description: string; required: boolean; done: boolean }[] } | null;
   branches: { id: number; name: string; area: string; code: string; is_active: boolean; members: number }[];
   staff: { name: string; role: string; is_active: boolean; last_login_at: string | null }[];
+  theme?: ThemeAdmin;
 };
 export type Feature = { key: string; name: string; category: string; description?: string; is_globally_enabled: boolean };
 export type Plan = { id: number; code: string; name: string; price_monthly: number; price_yearly: number; limits: Record<string, number>; features: string[] };

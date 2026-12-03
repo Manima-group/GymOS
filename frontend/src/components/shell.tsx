@@ -10,6 +10,7 @@ import { ProgressRing } from "./motion";
 import { Modal, cx } from "./ui";
 import { ROLE_LABEL } from "@/lib/session";
 import { useSession } from "@/lib/session";
+import { PAGE_ENTER, PAGE_SHOW, useThemeMotion } from "@/lib/theme";
 
 export type NavItem = {
   href: string; label: string; icon: ComponentType<{ className?: string }>;
@@ -31,6 +32,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
   const { me, org, has, logout } = useSession();
   const [open, setOpen] = useState(false);
   const [idOpen, setIdOpen] = useState(false);
+  const motionStyle = useThemeMotion();
   const visible = nav.filter((n) => (!n.roles || (org && n.roles.includes(org.role))) && !(n.optional && n.feature && !has(n.feature)));
   const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
   const notLive = !!setup && !setup.live;
@@ -55,7 +57,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       <div className="space-y-5">
         {Object.entries(groups).map(([g, items]) => (
           <div key={g}>
-            {g && <div className="mb-1.5 px-3 text-[12px] font-semibold uppercase tracking-[0.12em] text-slate-400">{g}</div>}
+            {g && <div className="side-group mb-1.5 px-3 text-[12px] font-semibold uppercase tracking-[0.12em]">{g}</div>}
             <div className="space-y-0.5">
               {items.map((n) => {
                 const planLocked = n.feature && !has(n.feature);
@@ -63,13 +65,16 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
                 const active = n.href === path || (n.href !== "/app" && n.href !== "/admin" && path.startsWith(n.href));
                 return (
                   <Link key={n.href} href={n.href} onClick={() => setOpen(false)} title={n.hint} aria-current={active ? "page" : undefined}
-                    className={cx("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-all duration-200",
-                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
-                      active ? "font-semibold text-white" : "text-slate-300 hover:bg-white/[0.06] hover:text-white", setupLocked && !active && "opacity-60")}>
-                    {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-gradient-to-r from-white/[0.14] to-white/[0.04] ring-1 ring-inset ring-white/10 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-400" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
-                    <n.icon className={cx("relative h-[18px] w-[18px] shrink-0 transition-colors", active ? "text-brand-400" : "text-slate-400 group-hover:text-slate-100")} />
+                    className={cx("side-link group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-all duration-200",
+                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70", active && "is-active font-semibold", setupLocked && !active && "opacity-60")}>
+                    {active && (
+                      <motion.span layoutId="nav-active" className="side-active absolute inset-0 overflow-hidden rounded-xl" transition={{ type: "spring", stiffness: 500, damping: 38 }}>
+                        <span key={path} className="side-active-fx" />
+                      </motion.span>
+                    )}
+                    <n.icon className="side-icon relative h-[18px] w-[18px] shrink-0 transition-colors" />
                     <span className="relative flex-1">{n.label}</span>
-                    {(planLocked || setupLocked) && <Lock className={cx("relative h-3.5 w-3.5", active ? "text-slate-300" : "text-slate-500")} aria-label={setupLocked ? "Opens after setup" : "Upgrade to unlock"} />}
+                    {(planLocked || setupLocked) && <Lock className="side-icon relative h-3.5 w-3.5 opacity-70" aria-label={setupLocked ? "Opens after setup" : "Upgrade to unlock"} />}
                   </Link>
                 );
               })}
@@ -79,22 +84,22 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       </div>
       <div className="mt-auto space-y-3 pt-6">
         {extra}
-        <div className="flex items-center gap-3 rounded-2xl bg-white/[0.05] p-3 ring-1 ring-white/[0.08]">
+        <div className="side-card flex items-center gap-3 rounded-2xl p-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-sm font-bold text-white">
             {(me?.full_name ?? "?").slice(0, 1).toUpperCase()}
           </span>
           <button type="button" onClick={() => { setIdOpen(true); setOpen(false); }} title="Show my staff ID card" className="group min-w-0 flex-1 text-left">
             <div className="truncate text-sm font-semibold text-white">{me?.full_name}</div>
-            <div className="flex items-center gap-1 truncate text-xs text-slate-400 group-hover:text-brand-300">
+            <div className="flex items-center gap-1 side-muted truncate text-xs group-hover:text-brand-300">
               <IdCard className="h-3 w-3 shrink-0" />
               <span className="truncate">{org ? `${ROLE_LABEL[org.role] ?? org.role}${org.gym_code ? ` · ${org.gym_code}` : ""}` : me?.email ?? me?.phone}</span>
             </div>
           </button>
-          <button onClick={logout} aria-label="Log out" title="Log out" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white">
+          <button onClick={logout} aria-label="Log out" title="Log out" className="side-muted rounded-lg p-1.5 transition hover:bg-white/10 hover:text-white">
             <LogOut className="h-4 w-4" />
           </button>
         </div>
-        <div className="px-2 text-xs text-slate-500">Powered by Manima AI Tech Solutions</div>
+        <div className="side-muted px-2 text-xs opacity-80">Powered by Manima AI Tech Solutions</div>
       </div>
     </nav>
   );
@@ -123,7 +128,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
         </Modal>
       )}
       <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-10">
-        <motion.div key={path} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.div key={path} initial={PAGE_ENTER[motionStyle]} animate={PAGE_SHOW} transition={{ duration: motionStyle === "glide" ? 0.45 : 0.5, ease: [0.22, 1, 0.36, 1] }}>
           {children}
         </motion.div>
       </main>
