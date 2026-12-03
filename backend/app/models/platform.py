@@ -71,6 +71,9 @@ class Organization(Base, TimestampMixin):
     tax_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0)
     limit_overrides: Mapped[dict] = mapped_column(JSON, default=dict)
     branding: Mapped[dict] = mapped_column(JSON, default=dict)  # logo_url, primary_color (white-label)
+    # per-gym integration settings, e.g. {"razorpay": {"key_id", "key_secret_enc", "webhook_secret_enc"},
+    # "upi": {"vpa", "payee_name"}}. Secrets are encrypted with SECRETS_KEY (core/crypto.py).
+    integrations: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     message_credits: Mapped[int] = mapped_column(Integer, default=0)
     invoice_seq: Mapped[int] = mapped_column(Integer, default=0)
     member_seq: Mapped[int] = mapped_column(Integer, default=0)

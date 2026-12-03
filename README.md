@@ -58,5 +58,5 @@ Put Nginx/Caddy in front for HTTPS and run a nightly `pg_dump` backup.
 
 ## Before going live
 1. Notification providers: SMTP/SES for email; MSG91 for SMS (**DLT registration required**); WhatsApp Cloud API or a BSP (**approved templates required**). Plug them into `modules/notify.py`.
-2. Add rate limiting on `/auth/*` and `/public/*` at Nginx (OTP and signup abuse).
+2. Rate limiting is built in (login, OTP, password reset, signup, enquiry; Postgres-backed so it works across workers). Behind Nginx/Caddy set `TRUST_PROXY=true` so limits apply per real client IP.
 3. Razorpay for gym subscriptions + member online payments (Phase 3).

@@ -7,14 +7,16 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from app.core.audit import audit
+from app.core.db import utcnow
 from app.core.deps import TenantContext, require
 from app.core.errors import bad_request
 from app.core.sequences import next_seq
 from app.core.setup import ensure_live
 from app.models import (
-    Branch, Member, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus,
+    Branch, Member, Organization, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus,
 )
 from app.modules.members import sub_out
 from app.modules.notify import queue
@@ -90,35 +92,44 @@ def _notify_channel(features: set[str]) -> str:
 
 
 def record_payment(ctx: TenantContext, member: Member, sub: MemberSubscription | None, body: PaymentIn) -> Payment:
-    if sub is not None and body.amount > sub.amount_due:
+    return post_payment(ctx.db, ctx.org, ctx.features, ctx.user.id, member, sub, body)
+
+
+def post_payment(db: Session, org: Organization, features: set[str], user_id: int | None, member: Member,
+                 sub: MemberSubscription | None, body: PaymentIn, *, allow_overpay: bool = False,
+                 notify: bool = True) -> Payment:
+    """Record a member payment: invoice number, GST split, membership paid amount, receipt message, audit.
+    Used by the desk (record_payment) and by online payment webhooks (no logged-in user)."""
+    if sub is not None and body.amount > sub.amount_due and not allow_overpay:
         raise bad_request(f"Amount exceeds due ({sub.amount_due})")
-    org = ctx.org
-    seq = next_seq(ctx.db, ctx.org_id, "invoice_seq")
+    seq = next_seq(db, org.id, "invoice_seq")
     invoice_no = f"{org.slug[:6].upper()}-{date.today():%y%m}-{seq:05d}"
     rate = Decimal(org.tax_percent or 0)
     tax = (body.amount * rate / (100 + rate)).quantize(TWO, ROUND_HALF_UP) if rate else Decimal(0)
-    p = Payment(org_id=ctx.org_id, branch_id=sub.branch_id if sub else member.home_branch_id, member_id=member.id,
+    p = Payment(org_id=org.id, branch_id=sub.branch_id if sub else member.home_branch_id, member_id=member.id,
                 subscription_id=sub.id if sub else None, invoice_no=invoice_no, amount=body.amount, tax_amount=tax,
-                method=body.method, reference=body.reference, notes=body.notes, recorded_by=ctx.user.id)
-    ctx.db.add(p)
+                method=body.method, reference=body.reference, notes=body.notes, recorded_by=user_id)
+    db.add(p)
     if sub is not None:
         sub.amount_paid += body.amount
-    ctx.db.flush()
-    channel = _notify_channel(ctx.features)
+    db.flush()
+    channel = _notify_channel(features)
     recipient = member.email if channel == "email" else member.phone
-    if recipient:
-        queue(ctx.db, org_id=ctx.org_id, member_id=member.id, channel=channel, recipient=recipient,
+    if recipient and notify:
+        queue(db, org_id=org.id, member_id=member.id, channel=channel, recipient=recipient,
               template="payment_receipt", payload={"amount": str(body.amount), "invoice_no": invoice_no, "gym": org.name},
               dedupe_key=f"receipt:{p.id}")
-    audit(ctx.db, "payment.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="payment", entity_id=p.id,
-          amount=str(body.amount))
+    audit(db, "payment.create", user_id=user_id, org_id=org.id, entity="payment", entity_id=p.id,
+          amount=str(body.amount), method=body.method.value)
     return p
 
 
 def payment_out(p: Payment) -> dict:
     return {"id": p.id, "invoice_no": p.invoice_no, "member_id": p.member_id, "subscription_id": p.subscription_id,
             "branch_id": p.branch_id, "amount": p.amount, "tax_amount": p.tax_amount, "method": p.method.value,
-            "reference": p.reference, "paid_at": p.paid_at}
+            "reference": p.reference, "paid_at": p.paid_at, "recorded_by": p.recorded_by, "status": p.status,
+            "refunded_amount": p.refunded_amount, "net_amount": p.net_amount, "void_reason": p.void_reason,
+            "voided_at": p.voided_at}
 
 
 # ---------------- Subscriptions ----------------
@@ -201,11 +212,67 @@ def cancel(sub_id: int, ctx: TenantContext = Depends(require("subscriptions.writ
     return sub_out(sub)
 
 
+# ---------------- Corrections: void & refund ----------------
+class VoidIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class RefundIn(BaseModel):
+    amount: Decimal = Field(gt=0)
+    reason: str = Field(min_length=3, max_length=300)
+
+
+def _reduce_paid(ctx: TenantContext, p: Payment, amount: Decimal) -> None:
+    if p.subscription_id:
+        sub = ctx.db.get(MemberSubscription, p.subscription_id)
+        if sub:
+            sub.amount_paid = max(Decimal(0), sub.amount_paid - amount)
+
+
+@router.post("/payments/{payment_id}/void")
+def void_payment(payment_id: int, body: VoidIn, ctx: TenantContext = Depends(require("payments.void", "payments"))):
+    """Cancel a payment entered by mistake. The invoice number stays (marked VOID) so numbering has no gaps,
+    the amount leaves revenue, and the member's due goes back up."""
+    p = ctx.owned(Payment, payment_id, "Payment")
+    if p.status == "void":
+        raise bad_request("Payment is already void")
+    if p.refunded_amount > 0:
+        raise bad_request("This payment has a refund. Void is only for untouched payments.")
+    _reduce_paid(ctx, p, p.amount)
+    p.status, p.void_reason, p.voided_at, p.voided_by = "void", body.reason, utcnow(), ctx.user.id
+    audit(ctx.db, "payment.void", user_id=ctx.user.id, org_id=ctx.org_id, entity="payment", entity_id=p.id,
+          amount=str(p.amount), reason=body.reason)
+    ctx.db.commit()
+    return payment_out(p)
+
+
+@router.post("/payments/{payment_id}/refund")
+def refund_payment(payment_id: int, body: RefundIn,
+                   ctx: TenantContext = Depends(require("payments.void", "payments"))):
+    """Record money given back to the member (full or partial). Revenue reports use the net amount."""
+    p = ctx.owned(Payment, payment_id, "Payment")
+    if p.status == "void":
+        raise bad_request("Payment is void")
+    left = p.amount - p.refunded_amount
+    if body.amount > left:
+        raise bad_request(f"Refund exceeds refundable amount ({left})")
+    p.refunded_amount += body.amount
+    if p.refunded_amount >= p.amount:
+        p.status = "refunded"
+    p.void_reason = body.reason
+    _reduce_paid(ctx, p, body.amount)
+    audit(ctx.db, "payment.refund", user_id=ctx.user.id, org_id=ctx.org_id, entity="payment", entity_id=p.id,
+          amount=str(body.amount), reason=body.reason)
+    ctx.db.commit()
+    return payment_out(p)
+
+
 # ---------------- Payment listing & receipts ----------------
 @router.get("/payments")
 def list_payments(
     date_from: date | None = None, date_to: date | None = None, branch_id: int | None = None,
     method: PaymentMethod | None = None, member_id: int | None = None,
+    status: str | None = Query(None, pattern="^(paid|refunded|void)$"),
     page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=200),
     ctx: TenantContext = Depends(require("payments.read", "payments")),
 ):
@@ -220,7 +287,9 @@ def list_payments(
         conds.append(Payment.method == method)
     if member_id:
         conds.append(Payment.member_id == member_id)
-    total, count = ctx.db.execute(select(func.coalesce(func.sum(Payment.amount), 0), func.count()).where(*conds)).one()
+    if status:
+        conds.append(Payment.status == status)
+    total, count = ctx.db.execute(select(func.coalesce(func.sum(Payment.net_amount), 0), func.count()).where(*conds)).one()
     rows = ctx.db.scalars(select(Payment).where(*conds).order_by(Payment.paid_at.desc())
                           .offset((page - 1) * size).limit(size))
     return {"total_amount": total, "count": count, "items": [payment_out(p) for p in rows]}
@@ -237,12 +306,18 @@ def receipt(payment_id: int, ctx: TenantContext = Depends(require("payments.read
            f"<td>₹{p.amount}</td></tr>" if sub else f"<tr><td>{e(p.notes or 'Payment')}</td><td>₹{p.amount}</td></tr>"
     gst = f"<p>GSTIN: {e(org.gstin)}</p>" if org.gstin else ""
     tax = f"<p>Includes GST ₹{p.tax_amount}</p>" if p.tax_amount else ""
+    from app.modules.desk_tools import receipt_upi_block  # local import: desk_tools imports billing
+    upi = receipt_upi_block(org, ctx.features, sub, p.invoice_no) if p.status != "void" else ""
+    if p.status == "void":
+        tax += f'<p class="void">VOID — {e(p.void_reason)}</p>'
+    elif p.refunded_amount:
+        tax += f"<p><b>Refunded ₹{p.refunded_amount}</b> (net ₹{p.net_amount})</p>"
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>{e(p.invoice_no)}</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#0f172a}}
 table{{width:100%;border-collapse:collapse}}td{{padding:8px;border-bottom:1px solid #e2e8f0}}
-td:last-child{{text-align:right}}.muted{{color:#64748b}}@media print{{button{{display:none}}}}</style></head><body>
+td:last-child{{text-align:right}}.muted{{color:#64748b}}.void{{color:#dc2626;font-weight:700;font-size:20px}}@media print{{button{{display:none}}}}</style></head><body>
 <h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gst}
 <h3>Receipt {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} ({e(m.member_code)})
 <br>Phone: {e(m.phone)}</p><table>{rows}<tr><td><b>Total paid ({e(p.method.value.upper())})</b></td>
-<td><b>₹{p.amount}</b></td></tr></table>{tax}
+<td><b>₹{p.amount}</b></td></tr></table>{tax}{upi}
 <p class="muted">Powered by Gym-OS</p><button onclick="window.print()">Print / Save PDF</button></body></html>"""

@@ -4,8 +4,9 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+    JSON, Boolean, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, case,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin, utcnow
@@ -128,6 +129,23 @@ class Payment(Base, TimestampMixin):
     notes: Mapped[str] = mapped_column(Text, default="")
     paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # paid | refunded (fully) | void (entered by mistake). Partial refunds keep "paid" with refunded_amount > 0.
+    status: Mapped[str] = mapped_column(String(20), default="paid", server_default="paid", index=True)
+    refunded_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    void_reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    @hybrid_property
+    def net_amount(self) -> Decimal:
+        """Money the gym actually kept: 0 for void, amount minus refunds otherwise. Use this for revenue."""
+        if self.status == "void":
+            return Decimal(0)
+        return self.amount - (self.refunded_amount or Decimal(0))
+
+    @net_amount.expression
+    def net_amount(cls):
+        return case((cls.status == "void", 0), else_=cls.amount - cls.refunded_amount)
 
 
 class Attendance(Base):
@@ -172,3 +190,40 @@ class Notification(Base, TimestampMixin):
     error: Mapped[str] = mapped_column(Text, default="")
     dedupe_key: Mapped[str | None] = mapped_column(String(160))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OnlinePaymentLink(Base, TimestampMixin):
+    """A Razorpay payment link. purpose=member: a member paying the gym (gym's own Razorpay account).
+    purpose=saas: a gym paying Manima for its Gym-OS subscription (Manima's Razorpay account)."""
+    __tablename__ = "online_payment_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20), default="member")  # member | saas
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
+    subscription_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
+    periods: Mapped[int] = mapped_column(Integer, default=1)  # saas: months/years being paid for
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    provider: Mapped[str] = mapped_column(String(20), default="razorpay")
+    provider_link_id: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    short_url: Mapped[str] = mapped_column(String(300), default="")
+    status: Mapped[str] = mapped_column(String(20), default="created")  # created | paid | cancelled | expired
+    provider_payment_id: Mapped[str | None] = mapped_column(String(60))
+    payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id", ondelete="SET NULL"))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Expense(Base, TimestampMixin):
+    """Money the gym spent (rent, salaries, electricity...). Feeds the profit & loss report."""
+    __tablename__ = "expenses"
+    __table_args__ = (Index("ix_expense_org_day", "org_id", "spent_on"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id"), index=True)
+    category: Mapped[str] = mapped_column(String(30))
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    spent_on: Mapped[date] = mapped_column(Date)
+    method: Mapped[str] = mapped_column(String(20), default="cash")
+    vendor: Mapped[str] = mapped_column(String(120), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
