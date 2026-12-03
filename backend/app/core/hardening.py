@@ -3,6 +3,8 @@ import logging
 import uuid
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError, OperationalError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -10,6 +12,18 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.core.config import get_settings
 
 log = logging.getLogger("gymos")
+
+
+def configure_logging() -> None:
+    """One log line per event on stdout (time, level, logger, message), picked up by Docker/journald.
+    Stack traces of unexpected errors go here, never to the browser."""
+    if log.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    log.propagate = False
 
 # Bigger allowance for the Excel/CSV member import (the endpoint itself stops at 5 MB of file data).
 UPLOAD_PATHS = ("/api/v1/members/import",)
@@ -69,6 +83,7 @@ SECURITY_HEADERS = {
 
 
 def install(app: FastAPI) -> None:
+    configure_logging()
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
@@ -86,6 +101,12 @@ def install(app: FastAPI) -> None:
         if request.url.path.startswith("/api/v1/") and request.method == "GET":
             response.headers.setdefault("Cache-Control", "no-store")  # private gym data: never cache in proxies
         return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        # Say which field is wrong and why, but don't echo submitted values (passwords, OTPs) or internals back.
+        errors = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in exc.errors()]
+        return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
 
     @app.exception_handler(DataError)
     async def bad_value(request: Request, exc: DataError):

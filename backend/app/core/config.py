@@ -99,6 +99,8 @@ def get_settings() -> Settings:
     if s.is_prod:
         if s.jwt_secret.startswith("dev-only") or len(s.jwt_secret) < 32:
             raise RuntimeError("Set a strong JWT_SECRET (32+ chars) in production")
+        if ":gymos@" in s.database_url:
+            raise RuntimeError("Set a strong database password (DB_PASSWORD) in production, not the default")
         s.otp_dev_echo = False
         s.require_admin_2fa = True
         if "*" in s.cors_origins:

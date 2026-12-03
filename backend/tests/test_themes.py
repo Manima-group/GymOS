@@ -1,5 +1,5 @@
 """Paid custom themes: Plus/Premium only, switched on by Manima, owner picks within what Manima allows."""
-from conftest import API, Api, signup
+from conftest import Api, signup
 
 DEFAULT = {"preset": "ember", "motion": "glide", "custom": None}
 

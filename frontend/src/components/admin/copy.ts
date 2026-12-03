@@ -36,7 +36,6 @@ export const LIMITS: Record<string, { label: string; unit: string; help: string 
     help: "SMS and WhatsApp credits added every month they pay. Email reminders are free.",
   },
 };
-export const limitLabel = (k: string) => LIMITS[k]?.label ?? k.replace(/^max_/, "").replaceAll("_", " ");
 
 export const CATEGORY: Record<string, { label: string; help: string }> = {
   core: { label: "Everyday essentials", help: "What every gym needs to run day to day." },

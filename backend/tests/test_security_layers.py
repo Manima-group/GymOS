@@ -7,7 +7,7 @@ from sqlalchemy.exc import ProgrammingError
 from app.core import rls, totp
 from app.core.config import get_settings
 from app.core.db import SessionLocal, engine
-from app.models import Member, Organization, User
+from app.models import Member, User
 
 
 def _gym_with_member(client, n: str):

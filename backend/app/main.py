@@ -20,7 +20,10 @@ if settings.sentry_dsn:  # error tracking (optional): pip install sentry-sdk and
         logging.getLogger("gymos").warning("SENTRY_DSN is set but sentry-sdk isn't installed")
 app = FastAPI(title="Gym-OS API", version="0.1.0",
               description="Multi-tenant gym management SaaS — powered by Manima AI Tech Solutions",
-              docs_url=None if settings.is_prod else "/docs")
+              # production: no interactive docs and no public API schema (they map every endpoint for attackers)
+              docs_url=None if settings.is_prod else "/docs",
+              redoc_url=None if settings.is_prod else "/redoc",
+              openapi_url=None if settings.is_prod else "/openapi.json")
 hardening.install(app)
 # Only our own web app may call the API from a browser. Auth is a Bearer token (not cookies), so no credentials.
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
