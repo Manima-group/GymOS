@@ -54,7 +54,7 @@ export default function Payments() {
               </tr>
             ))}
           </Table>
-        ) : <Empty>No payments in this period.</Empty>}
+        ) : <Empty title="No payments in this period">Payments you record on a member&apos;s page show up here with their receipt.</Empty>}
       </Card>
     </>
   );

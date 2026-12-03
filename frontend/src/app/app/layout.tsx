@@ -1,47 +1,70 @@
 "use client";
-import { BarChart3, Building2, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Settings, UserPlus, Users, UsersRound } from "lucide-react";
-import { Shell, type NavItem } from "@/components/shell";
-import { Badge, Select, statusTone } from "@/components/ui";
+import {
+  BarChart3, Building2, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, UserPlus, Users, UsersRound,
+} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { SetupRequired, Shell, type NavItem } from "@/components/shell";
+import { Badge, Select, statusLabel, statusTone } from "@/components/ui";
 import { ROLE_LABEL, SessionProvider, useSession } from "@/lib/session";
+import { SetupProvider, useSetup } from "@/lib/setup";
 
 const NAV: NavItem[] = [
-  { href: "/app", label: "Dashboard", icon: LayoutDashboard, roles: ["owner", "manager", "accountant"] },
-  { href: "/app/members", label: "Members", icon: Users, feature: "members" },
-  { href: "/app/attendance", label: "Check-ins", icon: CalendarCheck, feature: "attendance_qr" },
-  { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"] },
-  { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"] },
-  { href: "/app/leads", label: "Leads", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"] },
-  { href: "/app/branches", label: "Branches & QR", icon: Building2 },
-  { href: "/app/staff", label: "Staff", icon: UsersRound, roles: ["owner", "manager"] },
-  { href: "/app/reports", label: "Expiring", icon: BarChart3, roles: ["owner", "manager", "front_desk"] },
-  { href: "/app/settings", label: "Settings", icon: Settings, roles: ["owner"] },
+  { href: "/app/setup", label: "Setup guide", icon: Rocket, roles: ["owner"], group: "Get started" },
+  { href: "/app", label: "Home", icon: LayoutDashboard, roles: ["owner", "manager", "accountant"], group: "Daily work", needsLive: true },
+  { href: "/app/attendance", label: "Check-ins", icon: CalendarCheck, feature: "attendance_qr", group: "Daily work", needsLive: true, hint: "Who came to the gym today" },
+  { href: "/app/members", label: "Members", icon: Users, feature: "members", group: "Daily work", needsLive: true, hint: "Add, renew and find members" },
+  { href: "/app/reports", label: "Renewals due", icon: BarChart3, roles: ["owner", "manager", "front_desk"], group: "Daily work", needsLive: true, hint: "Memberships ending soon" },
+  { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
+  { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], group: "Grow", needsLive: true, hint: "People interested in joining" },
+  { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"], group: "Your gym" },
+  { href: "/app/branches", label: "Branches & QR", icon: Building2, group: "Your gym" },
+  { href: "/app/staff", label: "Staff", icon: UsersRound, roles: ["owner", "manager"], group: "Your gym" },
+  { href: "/app/settings", label: "Settings", icon: Settings, roles: ["owner"], group: "Your gym" },
 ];
 
 function OrgSwitcher() {
   const { me, org, switchOrg } = useSession();
   if (!org) return null;
   return (
-    <div className="space-y-2 px-2">
+    <div className="space-y-2 rounded-2xl bg-white/5 p-3 ring-1 ring-white/5">
       {me && me.staff_of.length > 1 && (
         <Select aria-label="Switch gym" value={org.org_id} onChange={(e) => { switchOrg(Number(e.target.value)); location.href = "/app"; }}
-          className="border-white/10 bg-white/5 text-white">
+          className="h-9 bg-white/10 text-white ring-white/10">
           {me.staff_of.map((o) => <option key={o.org_id} value={o.org_id} className="text-slate-900">{o.name}</option>)}
         </Select>
       )}
-      <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-300">
-        <span className="font-medium text-white">{org.name}</span>
-        <Badge tone="orange">{org.plan}</Badge>
-        {org.status !== "active" && <Badge tone={statusTone(org.status)}>{org.status}</Badge>}
+      <div className="truncate text-sm font-semibold text-white">{org.name}</div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge tone="orange">{statusLabel(org.plan)} plan</Badge>
+        {org.status !== "active" && <Badge tone={statusTone(org.status)}>{statusLabel(org.status)}</Badge>}
       </div>
-      <div className="text-xs text-slate-400">{ROLE_LABEL[org.role]}</div>
+      <div className="text-xs text-slate-400">You are: {ROLE_LABEL[org.role]}</div>
     </div>
   );
 }
 
 function Inner({ children }: { children: React.ReactNode }) {
-  return <Shell nav={NAV} title="Gym" extra={<OrgSwitcher />}>{children}</Shell>;
+  const { org } = useSession();
+  const { setup } = useSetup();
+  const path = usePathname();
+  const router = useRouter();
+  const live = setup ? setup.live : org?.live !== false;
+  const item = NAV.find((n) => n.href === path) ?? NAV.filter((n) => n.href !== "/app" && path.startsWith(n.href))[0];
+  const gated = !live && item?.needsLive;
+
+  useEffect(() => {
+    // A new gym lands on the setup guide instead of an empty dashboard.
+    if (!live && path === "/app" && org?.role === "owner") router.replace("/app/setup");
+  }, [live, path, org?.role, router]);
+
+  return (
+    <Shell nav={live ? NAV.filter((n) => n.href !== "/app/setup") : NAV} title="Gym" extra={<OrgSwitcher />} setup={setup ? { done: setup.done, total: setup.total, live: setup.live } : null}>
+      {gated ? <SetupRequired what={item.label.toLowerCase()} /> : children}
+    </Shell>
+  );
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <SessionProvider require="staff"><Inner>{children}</Inner></SessionProvider>;
+  return <SessionProvider require="staff"><SetupProvider><Inner>{children}</Inner></SetupProvider></SessionProvider>;
 }

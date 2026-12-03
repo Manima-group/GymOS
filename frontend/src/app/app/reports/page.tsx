@@ -13,7 +13,7 @@ export default function Expiring() {
   const list = useLoad(() => api("/reports/expiring", { params: { days } }), [days]);
   return (
     <>
-      <PageHeader title="Expiring memberships" subtitle="Call or WhatsApp them before they lapse — renewals are your easiest revenue"
+      <PageHeader title="Renewals due" subtitle="These memberships end soon. One WhatsApp message usually brings them back."
         action={<Select aria-label="Window" value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-40">
           {[3, 7, 15, 30].map((d) => <option key={d} value={d}>Next {d} days</option>)}
         </Select>} />
@@ -33,7 +33,7 @@ export default function Expiring() {
               </tr>
             ))}
           </Table>
-        ) : <Empty>Nobody is expiring in this window. 🎉</Empty>}
+        ) : <Empty title="All caught up">Nobody&apos;s membership ends in this window.</Empty>}
       </Card>
     </>
   );

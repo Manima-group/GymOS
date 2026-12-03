@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Badge, Button, ErrorBox, Field, Input, Modal, Select, useLoad, useSubmit } from "@/components/ui";
+import { AffixInput, Badge, Button, ErrorBox, Field, Input, Modal, Select, useLoad, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -29,14 +29,14 @@ export function AddMember({ open, onClose, onDone, leadId, preset }: { open: boo
     });
   };
   return (
-    <Modal open={open} onClose={onClose} title="Add member">
+    <Modal open={open} onClose={onClose} title="Add member" subtitle="Only name and mobile are needed. You can pick their plan on the next screen.">
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name"><Input value={f.full_name} onChange={set("full_name")} required /></Field>
-        <Field label="Mobile"><Input value={f.phone} onChange={set("phone")} required inputMode="tel" /></Field>
-        <Field label="Email (optional)"><Input type="email" value={f.email} onChange={set("email")} /></Field>
-        <Field label="Gender"><Select value={f.gender} onChange={set("gender")}><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Select></Field>
-        <Field label="Date of birth" hint="For birthday wishes"><Input type="date" value={f.dob} onChange={set("dob")} /></Field>
-        <Field label="Emergency contact"><Input value={f.emergency_contact} onChange={set("emergency_contact")} /></Field>
+        <Field label="Mobile number"><AffixInput prefix="+91" value={f.phone} onChange={set("phone")} required inputMode="tel" placeholder="98xxxxxxxx" /></Field>
+        <Field label="Email" optional><Input type="email" value={f.email} onChange={set("email")} /></Field>
+        <Field label="Gender" optional><Select value={f.gender} onChange={set("gender")}><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Select></Field>
+        <Field label="Date of birth" optional hint="We send a birthday wish automatically"><Input type="date" value={f.dob} onChange={set("dob")} /></Field>
+        <Field label="Emergency contact" optional><Input value={f.emergency_contact} onChange={set("emergency_contact")} /></Field>
         {org?.type === "multi" && !org.branch_id && (
           <div className="sm:col-span-2"><Field label="Home branch">
             <Select value={f.home_branch_id} onChange={set("home_branch_id")} required>
@@ -45,7 +45,7 @@ export function AddMember({ open, onClose, onDone, leadId, preset }: { open: boo
             </Select>
           </Field></div>
         )}
-        <div className="sm:col-span-2 space-y-3"><ErrorBox error={error} /><Button className="w-full" loading={busy}>Save member</Button></div>
+        <div className="sm:col-span-2 space-y-3"><ErrorBox error={error} /><Button className="w-full" size="lg" loading={busy}>Save and choose plan</Button></div>
       </form>
     </Modal>
   );

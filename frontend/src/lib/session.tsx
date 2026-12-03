@@ -7,6 +7,8 @@ export type StaffOrg = {
   org_id: number; name: string; type: "single" | "multi"; status: string; plan: string;
   role: "owner" | "manager" | "front_desk" | "trainer" | "accountant"; branch_id: number | null; features: string[];
   impersonating?: boolean;
+  /** false until the owner finishes the setup wizard and presses "Start your gym". */
+  live?: boolean;
 };
 export type Me = {
   id: number; full_name: string; email: string | null; phone: string | null; is_platform_admin: boolean;
@@ -56,14 +58,26 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
     logout: () => { auth.clear(); router.replace("/login"); },
   };
   if (blocked) return (
-    <div className="flex h-screen flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-xl font-semibold">Your Gym-OS access is paused</h1>
-      <p className="max-w-md text-slate-600">{blocked} Contact Manima at business@manima.co.in to renew — your data is safe.</p>
-      <button className="text-sm text-brand-600" onClick={value.logout}>Log out</button>
+    <div className="bg-grid flex h-screen flex-col items-center justify-center gap-3 p-6 text-center">
+      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-2xl">⏸️</span>
+      <h1 className="text-2xl font-bold">Your Gym-OS access is paused</h1>
+      <p className="max-w-md text-slate-600">{blocked} Contact Manima at business@manima.co.in to renew. Your data is safe.</p>
+      <button className="text-sm font-semibold text-brand-600" onClick={value.logout}>Log out</button>
     </div>
   );
-  if (!me) return <div className="flex h-screen items-center justify-center text-slate-400">Loading…</div>;
+  if (!me) return <SplashLoader />;
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+}
+
+function SplashLoader() {
+  return (
+    <div className="flex h-screen flex-col items-center justify-center gap-4">
+      <span className="grid h-12 w-12 animate-pulse place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-glow">
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11" /></svg>
+      </span>
+      <span className="text-sm font-medium text-slate-400">Loading your gym…</span>
+    </div>
+  );
 }
 
 export function useSession() {

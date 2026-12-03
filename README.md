@@ -16,6 +16,7 @@ Powered by **Manima AI Tech Solutions**. FastAPI + PostgreSQL backend, Next.js f
 | Reminders: renewal (7/3/1 days), expired, dues, birthday, inactive, owner evening summary, SaaS trial/renewal/suspension | ✅ (providers = `log` until credentials are added) |
 | Leads CRM (QR enquiry → trial → convert to member) | ✅ |
 | Member PWA (`/me`): membership card, visits, payments | ✅ |
+| Guided setup wizard (`/app/setup`): gym details, location, plans, GST/receipts, team, QR poster → **Start your gym**. Members, memberships and check-ins are locked server-side until the gym goes live | ✅ |
 | Online payments (Razorpay), trainers/classes, workouts, expenses/POS, AI | ⏳ Phase 3+ (feature keys exist, shown as "coming soon") |
 
 ## Recurring revenue built in

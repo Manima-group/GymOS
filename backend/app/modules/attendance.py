@@ -13,6 +13,7 @@ from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import bad_request, forbidden, not_found
 from app.core.permissions import has_permission
 from app.core.security import verify_rotating_qr_token
+from app.core.setup import ensure_live
 from app.models import (
     Attendance, Branch, Member, MemberSubscription, Organization, Payment, SubscriptionStatus, User,
 )
@@ -84,6 +85,7 @@ def qr_checkin(body: QrCheckinIn, user: User = Depends(get_current_user), db: Se
     feats = enabled_features(db, org)
     if not org_is_operational(org) or "attendance_qr" not in feats:
         raise forbidden("QR check-in is not available for this gym")
+    ensure_live(org)
     member = db.scalar(select(Member).where(Member.org_id == org.id, Member.user_id == user.id))
     if not member:
         raise forbidden("You are not a member of this gym")
@@ -105,6 +107,7 @@ def qr_checkin(body: QrCheckinIn, user: User = Depends(get_current_user), db: Se
 
 @router.post("/attendance/checkin")
 def manual_checkin(body: ManualCheckinIn, ctx: TenantContext = Depends(require("attendance.write", "attendance_qr"))):
+    ensure_live(ctx.org)
     member = ctx.owned(Member, body.member_id) if ctx.branch_id is None else ctx.db.get(Member, body.member_id)
     if not member or member.org_id != ctx.org_id:
         raise not_found("Member")

@@ -12,6 +12,7 @@ from app.core.audit import audit
 from app.core.deps import TenantContext, require
 from app.core.errors import bad_request
 from app.core.sequences import next_seq
+from app.core.setup import ensure_live
 from app.models import (
     Branch, Member, MemberSubscription, MembershipPlan, Payment, PaymentMethod, SubscriptionStatus,
 )
@@ -132,6 +133,7 @@ class SubscribeIn(BaseModel):
 def subscribe(member_id: int, body: SubscribeIn,
               ctx: TenantContext = Depends(require("subscriptions.write", "memberships"))):
     """New membership or renewal. Renewals start the day after the current one ends."""
+    ensure_live(ctx.org)
     member = ctx.owned(Member, member_id)
     plan = ctx.owned(MembershipPlan, body.plan_id)
     if not plan.is_active:

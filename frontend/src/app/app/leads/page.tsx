@@ -51,7 +51,7 @@ export default function Leads() {
             </div>
           ))}
         </div>
-      ) : <Empty>No leads yet. Your QR poster includes an enquiry code for walk-ins.</Empty>}
+      ) : <Empty title="No enquiries yet">Walk-ins can scan the small QR on your poster to leave their number. They appear here.</Empty>}
       <Modal open={open} onClose={() => setOpen(false)} title="Add lead">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/leads", { body: f }); setOpen(false); list.reload(); }); }}>
           <Field label="Name"><Input value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} required /></Field>

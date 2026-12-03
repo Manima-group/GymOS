@@ -74,6 +74,10 @@ class Organization(Base, TimestampMixin):
     message_credits: Mapped[int] = mapped_column(Integer, default=0)
     invoice_seq: Mapped[int] = mapped_column(Integer, default=0)
     member_seq: Mapped[int] = mapped_column(Integer, default=0)
+    # Setup wizard: owner confirmations (profile, receipts, qr_poster, staff_skipped) and go-live time.
+    # A gym can't add members, sell memberships or take check-ins until went_live_at is set.
+    setup_state: Mapped[dict] = mapped_column(JSON, default=dict)
+    went_live_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     plan: Mapped[Plan] = relationship(lazy="joined")
     feature_overrides: Mapped[list["OrgFeatureOverride"]] = relationship(
