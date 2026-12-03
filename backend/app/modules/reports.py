@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 
+from app.core import themes
 from app.core.audit import audit
 from app.core.codes import ensure_code_free, staff_display_id
 from app.core.deps import TenantContext, get_tenant, require
@@ -125,7 +126,8 @@ def context(ctx: TenantContext = Depends(get_tenant)):
             "impersonating": ctx.impersonating, "live": o.went_live_at is not None,
             "gym_code": o.gym_code, "logo_url": (o.branding or {}).get("logo_url"),
             "branch_name": branch.name if branch else None, "branch_code": branch.code if branch else None,
-            "staff_id": staff_display_id(o.gym_code, ou.staff_code) if ou else None}
+            "staff_id": staff_display_id(o.gym_code, ou.staff_code) if ou else None,
+            "theme": themes.effective(ctx.db, o, ctx.features)}
 
 
 @router.get("/settings")
@@ -140,6 +142,8 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
     data = body.model_dump(exclude_unset=True)
     if "branding" in data and "white_label" not in ctx.features:
         raise forbidden("White-label branding needs the Premium plan")
+    if data.get("branding") is not None and "theme" in (ctx.org.branding or {}):  # theme is set separately
+        data["branding"] = {**data["branding"], "theme": ctx.org.branding["theme"]}
     for k in ("email", "phone", "name"):  # a blank field keeps the saved value
         if k in data and data[k] is None:
             data.pop(k)
@@ -161,6 +165,22 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
         setattr(ctx.org, k, v)
     ctx.db.commit()
     return {"ok": True, "gym_code": ctx.org.gym_code}
+
+
+@router.get("/settings/appearance")
+def get_appearance(ctx: TenantContext = Depends(require("branches.read"))):
+    return themes.owner_view(ctx.db, ctx.org)
+
+
+@router.put("/settings/appearance")
+def set_appearance(body: themes.ThemeOwnerIn, ctx: TenantContext = Depends(require("settings.write"))):
+    if ctx.role != StaffRole.owner:
+        raise forbidden("Only the gym owner can change the theme")
+    themes.set_by_owner(ctx.db, ctx.org, body)
+    audit(ctx.db, "org.theme", user_id=ctx.user.id, org_id=ctx.org_id, entity="organization", entity_id=ctx.org_id,
+          preset=body.preset)
+    ctx.db.commit()
+    return themes.owner_view(ctx.db, ctx.org)
 
 
 @router.get("/notifications")

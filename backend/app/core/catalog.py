@@ -31,12 +31,13 @@ FEATURES: dict[str, tuple[str, str]] = {
     "upi_qr": ("UPI QR for dues (receipts & desk)", "payments"),
     "whatsapp_click_to_chat": ("WhatsApp click-to-chat reminders", "engagement"),
     "cash_summary": ("Daily cash summary per staff", "payments"),
+    "custom_themes": ("Custom themes (Plus & Premium add-on)", "premium"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
-          "reports_advanced", "trainers", "classes", "workouts", "pos"]
+          "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -60,6 +61,8 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "pos": "Sell supplements, water, shakes and merchandise at the desk with a GST bill; stock per branch, "
            "low-stock alerts, margins; shop sales flow into the cash summary and P&L.",
     "data_export": "Download members and payments as Excel.",
+    "custom_themes": "Paid add-on for Plus and Premium gyms: five premium themes with their own animations, or "
+                     "three custom colors set by Manima. Applies to every staff screen and the member app.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }

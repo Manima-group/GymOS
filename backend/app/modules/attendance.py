@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import themes
 from app.core.codes import member_display_id
 from app.core.db import get_db, utcnow
 from app.core.deps import TenantContext, get_current_user, require
@@ -198,5 +199,6 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
             "payments": [{"invoice_no": p.invoice_no, "amount": p.amount, "paid_at": p.paid_at,
                           "refunded_amount": p.refunded_amount} for p in pays],
             "recent_visits": list(visits),
+            "theme": themes.effective(db, org, feats),
         })
     return out

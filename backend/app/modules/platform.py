@@ -12,6 +12,7 @@ from app.core.codes import ensure_code_free
 from app.core.audit import audit
 from app.core.db import get_db, utcnow
 from app.core.deps import require_platform_admin
+from app.core import themes
 from app.core.entitlements import effective_limits, enabled_features, usage
 from app.core.errors import bad_request, not_found
 from app.models import (
@@ -231,6 +232,7 @@ def tenant_detail(org_id: int, db: Session = Depends(get_db)):
                    "last_login_at": ou.user.last_login_at}
                   for ou in db.scalars(select(OrgUser).where(OrgUser.org_id == org.id).order_by(OrgUser.id))],
         "setup": _setup(db, org),
+        "theme": themes.admin_view(db, org),
         "invoices": [{"id": i.id, "kind": i.kind, "amount": i.amount, "period_start": i.period_start,
                       "period_end": i.period_end, "credits": i.credits, "status": i.status, "paid_at": i.paid_at}
                      for i in invoices],
@@ -276,6 +278,18 @@ def toggle_feature(org_id: int, key: str, body: FeatureToggleIn, admin: User = D
     db.commit()
     db.refresh(org)
     return {"features_enabled": sorted(enabled_features(db, org))}
+
+
+@router.put("/tenants/{org_id}/theme")
+def set_tenant_theme(org_id: int, body: themes.ThemeAdminIn, admin: User = Depends(require_platform_admin),
+                     db: Session = Depends(get_db)):
+    """Pick the gym's theme (ready-made or three custom colors) and what the owner may change."""
+    org = _org(db, org_id)
+    themes.set_by_admin(db, org, body)
+    audit(db, "tenant.theme", user_id=admin.id, org_id=org.id, entity="organization", entity_id=org.id,
+          preset=body.preset, motion=body.motion, allowed=",".join(body.allowed))
+    db.commit()
+    return themes.admin_view(db, org)
 
 
 @router.delete("/tenants/{org_id}/features/{key}")
