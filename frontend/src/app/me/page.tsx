@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CalendarCheck, LogOut, QrCode, Receipt } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { FadeIn, ProgressRing, Stagger, StaggerItem } from "@/components/motion";
+import { MyClasses, MyPlans } from "@/components/me-programs";
 import { OtpLogin } from "@/components/otp-login";
 import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/components/ui";
 import { toast } from "@/components/toast";
@@ -34,7 +35,7 @@ export default function MemberHome() {
         </FadeIn>
       ) : gyms.loading ? <Spinner /> : !gyms.data?.length ? (
         <Empty title="No membership found">No gym membership is linked to this number yet. Ask your gym to register your mobile number.</Empty>
-      ) : gyms.data.map((g) => {
+      ) : (<>{gyms.data.map((g) => {
         const s = g.subscription;
         const visitsThisMonth = g.recent_visits.filter((v) => new Date(v).getMonth() === new Date().getMonth()).length;
         return (
@@ -82,6 +83,8 @@ export default function MemberHome() {
           </Stagger>
         );
       })}
+        <FadeIn className="space-y-4"><MyClasses /><MyPlans /></FadeIn>
+      </>)}
     </div>
     </div>
   );

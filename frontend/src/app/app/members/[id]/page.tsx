@@ -6,6 +6,7 @@ import { toast } from "@/components/toast";
 import { PageHeader } from "@/components/shell";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, Table, Td, statusTone, useLoad, useSubmit } from "@/components/ui";
 import { SubBadge, type Sub } from "@/components/members";
+import { MemberMeasurements, MemberPlans, MemberPt } from "@/components/member-programs";
 import { api, fmtDate, fmtTime, inr, openAuthed } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -13,7 +14,8 @@ const METHODS = ["cash", "upi", "card", "bank"];
 
 export default function MemberDetail() {
   const { id } = useParams<{ id: string }>();
-  const { has } = useSession();
+  const { has, org } = useSession();
+  const role = org?.role ?? "";
   const m = useLoad(() => api(`/members/${id}`), [id]);
   const [subOpen, setSubOpen] = useState(false);
   const [payFor, setPayFor] = useState<Sub | null>(null);
@@ -113,6 +115,9 @@ export default function MemberDetail() {
             </Table>
           ) : <Empty>No payments yet.</Empty>}
         </Card>
+        {has("trainers") && <MemberPt memberId={x.id} canSell={["owner", "manager", "front_desk"].includes(role)} />}
+        {has("workouts") && <MemberPlans memberId={x.id} canWrite={["owner", "manager", "trainer"].includes(role)} />}
+        {has("workouts") && <MemberMeasurements memberId={x.id} canWrite={["owner", "manager", "trainer"].includes(role)} />}
       </div>
       <SubscribeModal open={subOpen} memberId={x.id} onClose={() => setSubOpen(false)} onDone={() => { setSubOpen(false); m.reload(); }} />
       <PayModal sub={payFor} onClose={() => setPayFor(null)} onDone={() => { setPayFor(null); m.reload(); }} />
