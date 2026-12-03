@@ -169,3 +169,27 @@ def test_totp_matches_the_rfc_example():
     # RFC 6238 test secret "12345678901234567890" at t=59 -> 94287082 (8 digits); last 6 = 287082
     secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
     assert totp._code(secret, 59 // 30) == "287082"
+
+
+def test_login_always_returns_tokens_or_a_challenge(client, admin):
+    """The login page stores access_token/refresh_token unless mfa_required is set; any other shape
+    would leave "undefined" in the browser and every request would fail with "Invalid or expired token"."""
+    def ok(r):
+        assert r.status_code == 200, r.text
+        j = r.json()
+        if j.get("mfa_required"):
+            assert j["mfa_token"] and "access_token" not in j
+        else:
+            assert j["access_token"] and j["refresh_token"]
+            assert client.get(API + "/auth/me", headers={"Authorization": f"Bearer {j['access_token']}"}).status_code == 200
+        return j
+    ok(client.post(API + "/auth/login", json={"login": "admin@manima.co.in", "password": "AdminPass123"}))
+    g = signup(client)
+    code = g.get("/auth/me").json()["staff_of"][0]["gym_code"]
+    ok(client.post(API + "/auth/login", json={"login": "owner@pf.in", "password": "OwnerPass123", "gym_code": code}))
+    _enable_2fa(admin, "AdminPass123")
+    assert ok(client.post(API + "/auth/login", json={"login": "admin@manima.co.in", "password": "AdminPass123"}))["mfa_required"]
+    # a junk bearer header never blocks logging in
+    r = client.post(API + "/auth/login", json={"login": "owner@pf.in", "password": "OwnerPass123"},
+                    headers={"Authorization": "Bearer undefined"})
+    ok(r)

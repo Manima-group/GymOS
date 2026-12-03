@@ -10,10 +10,21 @@ function store(): Storage | null {
   }
 }
 
+/** A stored value, ignoring junk such as the text "undefined" left by an old build. */
+function read(key: string): string | null {
+  const v = store()?.getItem(key) ?? null;
+  return v && v !== "undefined" && v !== "null" ? v : null;
+}
+
 export const auth = {
-  get token() { return store()?.getItem(KEY.token) ?? null; },
-  get orgId() { return store()?.getItem(KEY.org) ?? null; },
-  set(tokens: { access_token: string; refresh_token: string }) {
+  get token() { return read(KEY.token); },
+  get orgId() { return read(KEY.org); },
+  set(tokens: { access_token?: string; refresh_token?: string }) {
+    // never store a response that has no tokens (e.g. a two-step login challenge): it would be sent as
+    // "Bearer undefined" and every request would fail with "Invalid or expired token"
+    if (!tokens?.access_token || !tokens.refresh_token) {
+      throw new Error("Login didn't finish. Reload the page and try again.");
+    }
     store()?.setItem(KEY.token, tokens.access_token);
     store()?.setItem(KEY.refresh, tokens.refresh_token);
   },
@@ -43,13 +54,13 @@ export class ApiError extends Error {
 }
 
 async function refreshToken(): Promise<boolean> {
-  const rt = store()?.getItem(KEY.refresh);
+  const rt = read(KEY.refresh);
   if (!rt) return false;
   const r = await fetch(`${API_URL}/auth/refresh`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: rt }),
   });
   if (!r.ok) return false;
-  auth.set(await r.json());
+  try { auth.set(await r.json()); } catch { return false; }
   return true;
 }
 
