@@ -151,7 +151,8 @@ def get_member(member_id: int, ctx: TenantContext = Depends(require("members.rea
         **member_out(m, current_subscription(db, m.id)),
         "subscriptions": [sub_out(s) for s in subs],
         "payments": [{"id": p.id, "invoice_no": p.invoice_no, "amount": p.amount, "method": p.method.value,
-                      "paid_at": p.paid_at} for p in pays],
+                      "paid_at": p.paid_at, "status": p.status, "refunded_amount": p.refunded_amount}
+                     for p in pays],
         "attendance": [{"check_in_at": a.check_in_at, "branch_id": a.branch_id, "method": a.method} for a in att],
     }
 

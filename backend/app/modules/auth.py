@@ -11,13 +11,16 @@ from app.core.db import get_db, utcnow
 from app.core.entitlements import enabled_features
 from app.core.deps import get_current_user
 from app.core.utils import normalize_phone
+from app.core.ratelimit import current_count, enforce, limit_ip
 from app.core.security import (
-    create_access_token, create_refresh_token, decode_token, generate_otp, hash_otp, verify_password,
+    create_access_token, create_refresh_token, decode_token, generate_otp, hash_otp, hash_password,
+    token_is_stale, verify_password,
 )
-from app.models import Member, Organization, OtpCode, User
-from app.modules.notify import send_now
+from app.models import Member, Organization, OtpCode, PasswordReset, User
+from app.modules.notify import send_otp, send_now
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW = 10, 900  # 10 wrong passwords per account per 15 minutes
 
 
 class LoginIn(BaseModel):
@@ -43,19 +46,49 @@ class OtpVerifyIn(OtpRequestIn):
     code: str = Field(min_length=6, max_length=6)
 
 
+class PasswordChangeIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class ForgotIn(BaseModel):
+    login: str = Field(min_length=3, max_length=160, description="email or phone")
+
+
+class ResetIn(ForgotIn):
+    code: str = Field(min_length=6, max_length=6)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+def _find_user(db: Session, login: str) -> User | None:
+    ident = login.strip().lower()
+    if "@" in ident:
+        return db.scalar(select(User).where(User.email == ident))
+    return db.scalar(select(User).where(User.phone == normalize_phone(ident)))
+
+
+def _set_password(db: Session, user: User, new_password: str) -> None:
+    user.password_hash = hash_password(new_password)
+    user.password_changed_at = utcnow()  # signs out every other device
+
+
 def issue_tokens(db: Session, user: User) -> TokenOut:
     user.last_login_at = utcnow()
     db.commit()
-    return TokenOut(access_token=create_access_token(user.id), refresh_token=create_refresh_token(user.id))
+    return TokenOut(access_token=create_access_token(user.id, password_changed_at=user.password_changed_at),
+                    refresh_token=create_refresh_token(user.id, user.password_changed_at))
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=TokenOut, dependencies=[limit_ip("login", 30, 300)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
-    ident = body.login.strip().lower()
-    q = select(User).where(User.email == ident) if "@" in ident else select(User).where(
-        User.phone == normalize_phone(ident))
-    user = db.scalar(q)
+    fail_key = f"login_fail:id:{body.login.strip().lower()}"
+    if get_settings().rate_limit_enabled and current_count(fail_key, LOGIN_FAIL_WINDOW) >= LOGIN_FAIL_LIMIT:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS,
+                            {"code": "rate_limited", "message": "Too many failed attempts for this account. "
+                                                               "Wait 15 minutes or reset your password."})
+    user = _find_user(db, body.login)
     if not user or not user.is_active or not verify_password(body.password, user.password_hash):
+        enforce(fail_key, LOGIN_FAIL_LIMIT, LOGIN_FAIL_WINDOW)  # counts failures only
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     return issue_tokens(db, user)
 
@@ -67,15 +100,17 @@ def refresh(body: RefreshIn, db: Session = Depends(get_db)):
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
     user = db.get(User, int(payload["sub"]))
-    if not user or not user.is_active:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User inactive")
-    return TokenOut(access_token=create_access_token(user.id), refresh_token=create_refresh_token(user.id))
+    if not user or not user.is_active or token_is_stale(payload, user.password_changed_at):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired. Please log in again.")
+    return TokenOut(access_token=create_access_token(user.id, password_changed_at=user.password_changed_at),
+                    refresh_token=create_refresh_token(user.id, user.password_changed_at))
 
 
-@router.post("/otp/request")
+@router.post("/otp/request", dependencies=[limit_ip("otp_req", 10, 600)])
 def otp_request(body: OtpRequestIn, db: Session = Depends(get_db)):
     """Member login via phone OTP. Only phones registered as a member or user can receive an OTP."""
     phone = normalize_phone(body.phone)
+    enforce(f"otp_req:phone:{phone}", 5, 3600, "Too many OTP requests for this number. Try again in an hour.")
     known = db.scalar(select(Member.id).where(Member.phone == phone).limit(1)) or db.scalar(
         select(User.id).where(User.phone == phone))
     resp: dict = {"sent": True}
@@ -90,13 +125,13 @@ def otp_request(body: OtpRequestIn, db: Session = Depends(get_db)):
     db.add(OtpCode(phone=phone, code_hash=hash_otp(code),
                    expires_at=utcnow() + timedelta(minutes=s.otp_ttl_minutes)))
     db.commit()
-    send_now("sms", phone, "otp", {"code": code})
+    send_otp(phone, "otp", {"code": code})
     if s.otp_dev_echo:
         resp["dev_otp"] = code
     return resp
 
 
-@router.post("/otp/verify", response_model=TokenOut)
+@router.post("/otp/verify", response_model=TokenOut, dependencies=[limit_ip("otp_verify", 30, 600)])
 def otp_verify(body: OtpVerifyIn, db: Session = Depends(get_db)):
     phone = normalize_phone(body.phone)
     otp = db.scalar(select(OtpCode).where(OtpCode.phone == phone, OtpCode.used.is_(False))
@@ -119,6 +154,63 @@ def otp_verify(body: OtpVerifyIn, db: Session = Depends(get_db)):
     for m in members:  # link member profiles across gyms to this login
         if m.user_id is None:
             m.user_id = user.id
+    return issue_tokens(db, user)
+
+
+@router.post("/password/change", response_model=TokenOut)
+def change_password(body: PasswordChangeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Logged-in user changes their password. Other devices are signed out; this one gets fresh tokens."""
+    enforce(f"pwd_change:user:{user.id}", 10, 900)
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
+    if body.current_password == body.new_password:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "New password must be different")
+    _set_password(db, user, body.new_password)
+    db.commit()
+    return issue_tokens(db, user)
+
+
+@router.post("/password/forgot", dependencies=[limit_ip("pwd_forgot", 10, 900)])
+def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
+    """Send a 6-digit reset code to the account's email (or phone if it has no email).
+    Always answers the same way so nobody can probe which accounts exist."""
+    enforce(f"pwd_forgot:id:{body.login.strip().lower()}", 3, 3600,
+            "Too many reset requests for this account. Try again in an hour.")
+    s = get_settings()
+    resp: dict = {"sent": True, "message": "If this account exists, a reset code has been sent."}
+    user = _find_user(db, body.login)
+    if not user or not user.is_active or not user.password_hash:
+        return resp
+    code = generate_otp()
+    db.add(PasswordReset(user_id=user.id, code_hash=hash_otp(code),
+                         expires_at=utcnow() + timedelta(minutes=s.password_reset_ttl_minutes)))
+    db.commit()
+    payload = {"code": code, "minutes": s.password_reset_ttl_minutes}
+    if user.email:
+        send_now("email", user.email, "password_reset", payload)
+        resp["channel"] = "email"
+    elif user.phone:
+        send_otp(user.phone, "password_reset", payload)
+        resp["channel"] = "phone"
+    if s.otp_dev_echo:
+        resp["dev_code"] = code
+    return resp
+
+
+@router.post("/password/reset", response_model=TokenOut, dependencies=[limit_ip("pwd_reset", 20, 900)])
+def reset_password(body: ResetIn, db: Session = Depends(get_db)):
+    user = _find_user(db, body.login)
+    pr = db.scalar(select(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used.is_(False))
+                   .order_by(PasswordReset.id.desc()).limit(1)) if user else None
+    if not pr or pr.expires_at < utcnow() or pr.attempts >= 5:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Reset code expired. Please request a new one.")
+    if pr.code_hash != hash_otp(body.code):
+        pr.attempts += 1
+        db.commit()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Incorrect reset code")
+    pr.used = True
+    _set_password(db, user, body.new_password)
+    db.commit()
     return issue_tokens(db, user)
 
 

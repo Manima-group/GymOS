@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import bad_request, not_found
+from app.core.ratelimit import limit_ip
 from app.core.security import hash_password, new_secret
 from app.core.utils import normalize_phone, short_code, slugify
 from app.models import Branch, Lead, Organization, OrgStatus, OrgType, OrgUser, Plan, StaffRole, User
@@ -88,7 +89,7 @@ def list_plans(db: Session = Depends(get_db)):
              "limits": p.limits, "features": sorted(f.feature_key for f in p.features)} for p in plans]
 
 
-@router.post("/signup", status_code=201)
+@router.post("/signup", status_code=201, dependencies=[limit_ip("signup", 5, 3600)])
 def signup(body: SignupIn, db: Session = Depends(get_db)):
     org, owner = create_organization(db, body)
     db.commit()
@@ -118,7 +119,7 @@ def branch_landing(code: str, db: Session = Depends(get_db)):
     }
 
 
-@router.post("/branches/{code}/enquiry", status_code=201)
+@router.post("/branches/{code}/enquiry", status_code=201, dependencies=[limit_ip("enquiry", 10, 3600)])
 def enquiry(code: str, body: EnquiryIn, db: Session = Depends(get_db)):
     b, org = _active_branch(db, code)
     if "crm" not in enabled_features(db, org):

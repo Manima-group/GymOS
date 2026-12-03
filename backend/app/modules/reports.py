@@ -46,8 +46,8 @@ def dashboard(branch_id: int | None = None, ctx: TenantContext = Depends(require
         Attendance.org_id == ctx.org_id, b(Attendance.branch_id), Attendance.member_id.is_not(None),
         Attendance.check_in_at >= day_start)) or 0
     pay = [Payment.org_id == ctx.org_id, b(Payment.branch_id)]
-    rev_today = db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(*pay, Payment.paid_at >= day_start))
-    rev_month = db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(*pay, Payment.paid_at >= month_start))
+    rev_today = db.scalar(select(func.coalesce(func.sum(Payment.net_amount), 0)).where(*pay, Payment.paid_at >= day_start))
+    rev_month = db.scalar(select(func.coalesce(func.sum(Payment.net_amount), 0)).where(*pay, Payment.paid_at >= month_start))
     total_members = db.scalar(select(func.count()).select_from(Member).where(
         Member.org_id == ctx.org_id, b(Member.home_branch_id))) or 0
     new_month = db.scalar(select(func.count()).select_from(Member).where(
@@ -56,7 +56,7 @@ def dashboard(branch_id: int | None = None, ctx: TenantContext = Depends(require
                        .where(Attendance.org_id == ctx.org_id, b(Attendance.branch_id),
                               Attendance.check_in_at >= day_start - timedelta(days=30))
                        .group_by("h").order_by("h")).all()
-    trend = db.execute(select(func.date(Payment.paid_at).label("d"), func.sum(Payment.amount))
+    trend = db.execute(select(func.date(Payment.paid_at).label("d"), func.sum(Payment.net_amount))
                        .where(*pay, Payment.paid_at >= day_start - timedelta(days=29))
                        .group_by("d").order_by("d")).all()
     open_leads = db.scalar(select(func.count()).select_from(Lead).where(

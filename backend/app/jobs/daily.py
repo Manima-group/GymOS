@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 
+from app.core import ratelimit
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.entitlements import enabled_features, org_is_operational
@@ -37,6 +38,21 @@ def _send_member(db, org, m: Member, feats, template, payload, key):
         if to:
             queue(db, org_id=org.id, member_id=m.id, channel=ch, recipient=to, template=template,
                   payload={"name": m.full_name.split()[0], "gym": org.name, **payload}, dedupe_key=f"{key}:{ch}")
+
+
+def auto_unfreeze(db: Session, today: date) -> int:
+    """Frozen memberships resume by themselves once the plan's freeze allowance is used up, so a member
+    nobody remembers to unfreeze doesn't stay frozen (and un-expirable) forever."""
+    count = 0
+    for s in db.scalars(select(MemberSubscription).where(MemberSubscription.status == SubscriptionStatus.frozen)):
+        allowed = max(s.plan.max_freeze_days - s.freeze_days_used, 0)
+        frozen_from = s.frozen_from or today
+        if (today - frozen_from).days >= allowed:
+            s.end_date += timedelta(days=allowed)
+            s.freeze_days_used += allowed
+            s.status, s.frozen_from = SubscriptionStatus.active, None
+            count += 1
+    return count
 
 
 def expire_subscriptions(db: Session, today: date) -> int:
@@ -95,7 +111,7 @@ def owner_summary(db: Session, org: Organization, today: date) -> None:
     start = datetime.combine(today, datetime.min.time())
     checkins = db.scalar(select(func.count()).select_from(Attendance).where(
         Attendance.org_id == org.id, Attendance.member_id.is_not(None), Attendance.check_in_at >= start)) or 0
-    revenue = db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)).where(
+    revenue = db.scalar(select(func.coalesce(func.sum(Payment.net_amount), 0)).where(
         Payment.org_id == org.id, Payment.paid_at >= start)) or 0
     expiring = db.scalar(select(func.count()).select_from(MemberSubscription).where(
         MemberSubscription.org_id == org.id, MemberSubscription.status == SubscriptionStatus.active,
@@ -139,6 +155,7 @@ def run_all(db: Session, today: date | None = None, send_summary: bool | None = 
     today = today or date.today()
     if send_summary is None:  # owners get the summary once, in the evening (IST)
         send_summary = datetime.now(ZoneInfo("Asia/Kolkata")).hour >= 21
+    unfrozen = auto_unfreeze(db, today)
     expired = expire_subscriptions(db, today)
     orgs = list(db.scalars(select(Organization)))
     for org in orgs:
@@ -149,7 +166,8 @@ def run_all(db: Session, today: date | None = None, send_summary: bool | None = 
                 owner_summary(db, org, today)
     db.commit()
     sent = dispatch_queued(db)
-    return {"expired_subscriptions": expired, "orgs": len(orgs), **sent}
+    ratelimit.cleanup()
+    return {"expired_subscriptions": expired, "auto_unfrozen": unfrozen, "orgs": len(orgs), **sent}
 
 
 if __name__ == "__main__":
