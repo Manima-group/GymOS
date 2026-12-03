@@ -10,7 +10,7 @@ import sys
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import extract, func, select
+from sqlalchemy import extract, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import ratelimit
@@ -18,7 +18,8 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.entitlements import enabled_features, org_is_operational
 from app.models import (
-    Attendance, Member, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, StaffRole, SubscriptionStatus,
+    Attendance, Member, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, PtSubscription, StaffRole,
+    SubscriptionStatus,
 )
 from app.modules.notify import dispatch_queued, queue
 
@@ -60,6 +61,9 @@ def expire_subscriptions(db: Session, today: date) -> int:
         MemberSubscription.status == SubscriptionStatus.active, MemberSubscription.end_date < today)))
     for s in rows:
         s.status = SubscriptionStatus.expired
+    # PT packages past their validity
+    db.execute(update(PtSubscription).where(PtSubscription.status == "active", PtSubscription.end_date < today)
+               .values(status="expired"))
     return len(rows)
 
 

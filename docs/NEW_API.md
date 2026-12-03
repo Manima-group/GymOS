@@ -52,8 +52,29 @@ Payments now include `status` (paid/refunded/void), `refunded_amount`, `net_amou
 | reports_advanced | GET | /reports/attendance?date_from&date_to | |
 | data_export | GET | /exports/members.xlsx, /exports/payments.xlsx?date_from&date_to | |
 
+## Trainers & PT — feature `trainers`
+| GET/POST/PATCH | /pt/packages, /pt/packages/{id} | name, sessions, validity_days, price | |
+| POST | /members/{id}/pt | package_id, trainer_user_id, start_date?, discount?, payment? | sell PT |
+| GET | /pt/subscriptions?trainer_user_id=&member_id=&status=active | | trainers only see their own clients |
+| POST | /pt/subscriptions/{id}/sessions | notes? | mark one session done (trainer phone) |
+| GET | /pt/subscriptions/{id}/sessions | | |
+| POST | /pt/subscriptions/{id}/payments, /cancel | | |
+| GET | /reports/trainers?month= | | sessions, active clients, PT sales/collected |
+| GET | /trainers | | picker list (trainers, managers, owner) |
+
+## Classes — feature `classes`
+| POST | /classes | name, starts_at, duration_minutes, capacity, trainer_user_id?, repeat_weekly_until?, weekdays? | weekly repeats |
+| GET | /classes?date_from&date_to&branch_id | | with booked / waitlisted / spots_left |
+| GET | /classes/{id} | | bookings list |
+| PATCH | /classes/{id}?apply_to_series= | | |
+| POST | /classes/{id}/cancel?apply_to_series= | | messages booked members |
+| POST | /classes/{id}/bookings | member_id | desk booking; waitlist when full |
+| POST | /classes/{id}/bookings/{bid}/cancel, /mark | status: attended / no_show | |
+| GET | /me/classes?days=7 | | member app timetable with `my_booking` |
+| POST | /me/classes/{id}/book, /me/classes/{id}/cancel | | waitlist auto-promotes |
+
 ## Manima admin
 | GET | /platform/integrations | | which providers are configured, missing templates, webhook URL |
 New feature keys (all off in every plan): `online_payments`, `member_import`, `upi_qr`,
-`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`. Descriptions are seeded into
+`whatsapp_click_to_chat`, `cash_summary`, `expenses`, `reports_advanced`, `trainers`, `classes`. Descriptions are seeded into
 `features.description`.

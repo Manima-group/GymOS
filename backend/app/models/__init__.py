@@ -6,3 +6,6 @@ from app.models.identity import OrgUser, OtpCode, PasswordReset, RateLimitHit, S
 from app.models.platform import (  # noqa: F401
     AuditLog, Feature, Organization, OrgFeatureOverride, OrgStatus, OrgType, Plan, PlanFeature, SaasInvoice,
 )
+from app.models.programs import (  # noqa: F401
+    ClassBooking, GymClass, PtPackage, PtSession, PtSubscription,
+)

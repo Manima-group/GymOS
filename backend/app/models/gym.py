@@ -121,6 +121,7 @@ class Payment(Base, TimestampMixin):
     branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id"), index=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
     subscription_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
+    pt_subscription_id: Mapped[int | None] = mapped_column(ForeignKey("pt_subscriptions.id", ondelete="SET NULL"))
     invoice_no: Mapped[str] = mapped_column(String(30))
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # total collected, tax inclusive
     tax_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)

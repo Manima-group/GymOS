@@ -14,8 +14,8 @@ FEATURES: dict[str, tuple[str, str]] = {
     "member_app": ("Member app (PWA)", "engagement"),
     "online_payments": ("Online payments (Razorpay)", "payments"),
     "crm": ("Leads & enquiry CRM", "growth"),
-    "trainers": ("Trainers & PT packages (coming soon)", "growth"),
-    "classes": ("Class scheduling (coming soon)", "growth"),
+    "trainers": ("Trainers & PT packages", "growth"),
+    "classes": ("Class scheduling & booking", "growth"),
     "staff_attendance": ("Staff attendance", "growth"),
     "multi_branch_dashboard": ("Consolidated multi-branch dashboard", "growth"),
     "reports_advanced": ("Advanced reports (revenue, renewals, plans, attendance)", "growth"),
@@ -36,7 +36,7 @@ FEATURES: dict[str, tuple[str, str]] = {
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
-          "reports_advanced"]
+          "reports_advanced", "trainers", "classes"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -51,6 +51,10 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
                 "against collections.",
     "reports_advanced": "Revenue by day/week/month and payment method, renewal rate, sales by plan, "
                         "attendance trends.",
+    "trainers": "Sell personal-training packages (e.g. 12 sessions in 45 days) with a trainer; trainers mark "
+                "sessions from their phone; per-trainer sessions and PT revenue.",
+    "classes": "Schedule classes (one-off or weekly), members book from the app with a waitlist; desk marks "
+               "attendance; cancelled classes message everyone booked.",
     "data_export": "Download members and payments as Excel.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
@@ -58,7 +62,7 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
 
 _BASIC = ["members", "memberships", "attendance_qr", "payments", "invoices", "reminders_email", "member_app"]
 _PLUS = _BASIC + [
-    "reminders_sms", "membership_freeze", "crm", "trainers", "classes",
+    "reminders_sms", "membership_freeze", "crm",
     "staff_attendance", "multi_branch_dashboard", "data_export",
 ]
 _PREMIUM = _PLUS + ["reminders_whatsapp", "workouts", "pos", "qr_rotating", "geofence", "white_label"]
