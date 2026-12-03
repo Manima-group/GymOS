@@ -180,14 +180,15 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
             continue
         branch = db.get(Branch, m.home_branch_id)
         sub = current_subscription(db, m.id)
-        pays = db.scalars(select(Payment).where(Payment.member_id == m.id).order_by(Payment.paid_at.desc()).limit(10))
+        pays = db.scalars(select(Payment).where(Payment.member_id == m.id, Payment.status != "void").order_by(Payment.paid_at.desc()).limit(10))
         visits = db.scalars(select(Attendance.check_in_at).where(Attendance.member_id == m.id)
                             .order_by(Attendance.check_in_at.desc()).limit(30))
         out.append({
             "member_id": m.id, "member_code": m.member_code, "gym": org.name, "org_id": org.id,
             "home_branch": {"name": branch.name, "area": branch.area, "code": branch.code},
             "subscription": sub_out(sub),
-            "payments": [{"invoice_no": p.invoice_no, "amount": p.amount, "paid_at": p.paid_at} for p in pays],
+            "payments": [{"invoice_no": p.invoice_no, "amount": p.amount, "paid_at": p.paid_at,
+                          "refunded_amount": p.refunded_amount} for p in pays],
             "recent_visits": list(visits),
         })
     return out

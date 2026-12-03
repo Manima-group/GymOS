@@ -26,6 +26,8 @@ class User(Base, TimestampMixin):
     is_platform_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # tokens issued before this moment are rejected (password change/reset logs out other devices)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     org_roles: Mapped[list["OrgUser"]] = relationship(back_populates="user", lazy="selectin")
 
@@ -52,3 +54,22 @@ class OtpCode(Base, TimestampMixin):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PasswordReset(Base, TimestampMixin):
+    """One-time code for 'forgot password'. Sent by email (or SMS when the user has no email)."""
+    __tablename__ = "password_resets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class RateLimitHit(Base):
+    """Fixed-window counters shared by all API workers (Postgres upsert, no Redis needed)."""
+    __tablename__ = "rate_limit_hits"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)

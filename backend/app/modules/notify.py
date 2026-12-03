@@ -20,6 +20,8 @@ log = logging.getLogger("gymos.notify")
 
 TEMPLATES = {
     "otp": "Your Gym-OS login OTP is {code}. Valid for 5 minutes.",
+    "password_reset": "Your Gym-OS password reset code is {code}. Valid for {minutes} minutes. "
+                      "If you didn't ask for this, ignore this message.",
     "renewal_due": "Hi {name}, your {plan} membership at {gym} expires on {end_date}. Renew to keep training!",
     "membership_expired": "Hi {name}, your membership at {gym} expired on {end_date}. Renew today to continue.",
     "dues_pending": "Hi {name}, ₹{amount} is pending for your {gym} membership. Please clear it at the desk.",
@@ -62,6 +64,11 @@ def send_now(channel: str, recipient: str, template: str, payload: dict) -> None
         _send_email(recipient, text, subject=template.replace("_", " ").title())
         return
     raise NotImplementedError(f"Provider {provider!r} for {channel} not implemented yet")
+
+
+def send_otp(phone: str, template: str, payload: dict) -> None:
+    """Login/reset codes go out immediately (not via the outbox) and are never charged to a gym."""
+    send_now("sms", phone, template, payload)
 
 
 def queue(db: Session, *, org_id: int | None, channel: str, recipient: str, template: str,

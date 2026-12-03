@@ -4,8 +4,9 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    JSON, Boolean, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint,
+    JSON, Boolean, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, case,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, TimestampMixin, utcnow
@@ -128,6 +129,23 @@ class Payment(Base, TimestampMixin):
     notes: Mapped[str] = mapped_column(Text, default="")
     paid_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # paid | refunded (fully) | void (entered by mistake). Partial refunds keep "paid" with refunded_amount > 0.
+    status: Mapped[str] = mapped_column(String(20), default="paid", server_default="paid", index=True)
+    refunded_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    void_reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    voided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    @hybrid_property
+    def net_amount(self) -> Decimal:
+        """Money the gym actually kept: 0 for void, amount minus refunds otherwise. Use this for revenue."""
+        if self.status == "void":
+            return Decimal(0)
+        return self.amount - (self.refunded_amount or Decimal(0))
+
+    @net_amount.expression
+    def net_amount(cls):
+        return case((cls.status == "void", 0), else_=cls.amount - cls.refunded_amount)
 
 
 class Attendance(Base):

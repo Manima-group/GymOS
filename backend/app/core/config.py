@@ -41,6 +41,14 @@ class Settings(BaseSettings):
 
     rotating_qr_window_seconds: int = 30
 
+    # Password reset codes
+    password_reset_ttl_minutes: int = 15
+
+    # Rate limiting (auth, OTP, public forms). TRUST_PROXY=true when behind Nginx/Caddy so the
+    # client IP is read from X-Forwarded-For.
+    rate_limit_enabled: bool = True
+    trust_proxy: bool = False
+
     @property
     def is_prod(self) -> bool:
         return self.environment == "prod"

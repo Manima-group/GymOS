@@ -28,12 +28,19 @@ def _token(sub: str, kind: str, delta: timedelta, extra: dict | None = None) -> 
     return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm)
 
 
-def create_access_token(user_id: int, extra: dict | None = None) -> str:
-    return _token(str(user_id), "access", timedelta(minutes=get_settings().access_token_minutes), extra)
+def _pwv(password_changed_at) -> dict:
+    # "password version": tokens carry the time of the last password change they were issued after
+    return {"pwv": password_changed_at.timestamp()} if password_changed_at else {}
 
 
-def create_refresh_token(user_id: int) -> str:
-    return _token(str(user_id), "refresh", timedelta(days=get_settings().refresh_token_days))
+def create_access_token(user_id: int, extra: dict | None = None, password_changed_at=None) -> str:
+    return _token(str(user_id), "access", timedelta(minutes=get_settings().access_token_minutes),
+                  {**_pwv(password_changed_at), **(extra or {})})
+
+
+def create_refresh_token(user_id: int, password_changed_at=None) -> str:
+    return _token(str(user_id), "refresh", timedelta(days=get_settings().refresh_token_days),
+                  _pwv(password_changed_at))
 
 
 def decode_token(token: str, expected_type: str) -> dict:
@@ -42,6 +49,13 @@ def decode_token(token: str, expected_type: str) -> dict:
     if payload.get("type") != expected_type:
         raise jwt.InvalidTokenError("wrong token type")
     return payload
+
+
+def token_is_stale(payload: dict, password_changed_at) -> bool:
+    """True if the token was issued before the user's last password change/reset."""
+    if not password_changed_at:
+        return False
+    return payload.get("pwv") != password_changed_at.timestamp()
 
 
 def generate_otp() -> str:

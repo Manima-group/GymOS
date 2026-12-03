@@ -11,7 +11,7 @@ from app.core.db import get_db
 from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import forbidden, not_found
 from app.core.permissions import has_permission
-from app.core.security import decode_token
+from app.core.security import decode_token, token_is_stale
 from app.models import Organization, OrgUser, StaffRole, User
 
 bearer = HTTPBearer(auto_error=False)
@@ -29,6 +29,8 @@ def get_current_user(
     user = db.get(User, int(payload["sub"]))
     if not user or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User inactive")
+    if token_is_stale(payload, user.password_changed_at):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired after a password change. Please log in again.")
     return user
 
 
