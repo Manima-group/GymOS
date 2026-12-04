@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import brand
 from app.core.audit import audit
 from app.core.deps import TenantContext, require
 from app.core.errors import bad_request
@@ -268,10 +269,10 @@ def sale_receipt(sale_id: int, ctx: TenantContext = Depends(require("pos.sell", 
 <style>body{{font-family:system-ui,sans-serif;max-width:420px;margin:24px auto;color:#0f172a}}
 table{{width:100%;border-collapse:collapse}}td{{padding:6px;border-bottom:1px solid #e2e8f0}}
 td:last-child{{text-align:right}}.muted{{color:#64748b}}@media print{{button{{display:none}}}}</style></head><body>
-<h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}</p>{gst}
+{brand.receipt_header(ctx.db, org, ctx.features)}<h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}</p>{gst}
 <h3>Bill {e(s.invoice_no)}</h3><p>{s.sold_at:%d %b %Y %I:%M %p}<br>Customer: {e(s.customer_name)}</p>
 <table>{rows}<tr><td><b>Total ({e(s.method.upper())})</b></td><td><b>₹{s.total}</b></td></tr></table>
-{tax}{void}<p class="muted">Powered by Gym-OS</p><button onclick="window.print()">Print / Save PDF</button></body></html>"""
+{tax}{void}{brand.receipt_footer(ctx.features)}<button onclick="window.print()">Print / Save PDF</button></body></html>"""
 
 
 # ======================= Summary =======================

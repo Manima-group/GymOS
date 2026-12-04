@@ -6,7 +6,7 @@ import { Suspense, useState } from "react";
 import { Button, ErrorBox, Field, Input, Select, Spinner, cx, useLoad, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
 
-type Info = { gym_name: string; gym_code: string; logo_url: string | null; branches: { code: string; name: string; area: string }[] };
+type Info = { gym_name: string; gym_code: string; logo_url: string | null; white_label?: boolean; branches: { code: string; name: string; area: string }[] };
 const GOALS = ["Weight loss", "Muscle gain", "Get fit", "Personal training", "Zumba / classes", "Other"];
 const TIMES = ["Morning", "Afternoon", "Evening"];
 
@@ -84,7 +84,7 @@ function EnquiryForm() {
             </motion.form>
           )}
         </AnimatePresence>
-        <p className="mt-8 text-center text-xs text-slate-400">Powered by GYM OS</p>
+        {!g.white_label && <p className="mt-8 text-center text-xs text-slate-400">Powered by GYM OS</p>}
       </div>
     </div>
   );

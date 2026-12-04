@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pydantic import BaseModel, EmailStr, Field, model_validator
 from sqlalchemy import select
 
+from app.core import brand
 from app.core import checkin
 from app.core.codes import next_staff_code, staff_display_id
 from app.core.audit import audit
@@ -156,8 +157,13 @@ def qr_poster(branch_id: int, ctx: TenantContext = Depends(require("branches.rea
     W, H = 1240, 1754
     img = Image.new("RGB", (W, H), "white")
     d = ImageDraw.Draw(img)
-    color = (ctx.org.branding or {}).get("primary_color", "#0F172A") if "white_label" in ctx.features else "#0F172A"
+    color = (ctx.org.branding or {}).get("primary_color") or "#0F172A" if "white_label" in ctx.features else "#0F172A"
     d.rectangle([0, 0, W, 260], fill=color)
+    logo = brand.logo_png(ctx.db, ctx.org, ctx.features, 180)
+    if logo is not None:  # white-label: the gym's logo on a white tile at the top left
+        tile = Image.new("RGB", (logo.width + 24, logo.height + 24), "white")
+        tile.paste(logo, (12, 12), logo.convert("RGBA"))
+        img.paste(tile, (40, (260 - tile.height) // 2))
     d.text((W // 2, 110), ctx.org.name, font=_font(78), fill="white", anchor="mm")
     d.text((W // 2, 200), f"{b.name}  •  {b.area}", font=_font(44), fill="white", anchor="mm")
     qr = _qr_img(f"{base}/c/{b.code}", 22).resize((820, 820))
@@ -169,7 +175,8 @@ def qr_poster(branch_id: int, ctx: TenantContext = Depends(require("branches.rea
         img.paste(small, (120, 1360))
         d.text((460, 1460), "New here? Scan to enquire", font=_font(40), fill="#0F172A")
         d.text((460, 1520), "or book a free trial", font=_font(34), fill="#475569")
-    d.text((W // 2, H - 50), "Powered by Gym-OS • Manima AI Tech Solutions", font=_font(26), fill="#94A3B8", anchor="mm")
+    if not brand.is_on(ctx.features):
+        d.text((W // 2, H - 50), "Powered by Gym-OS • Manima AI Tech Solutions", font=_font(26), fill="#94A3B8", anchor="mm")
     if ctx.role == StaffRole.owner and not (ctx.org.setup_state or {}).get("qr_poster"):
         ctx.org.setup_state = {**(ctx.org.setup_state or {}), "qr_poster": True}  # setup wizard step
         ctx.db.commit()

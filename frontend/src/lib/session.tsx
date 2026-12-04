@@ -1,5 +1,6 @@
 "use client";
 import type { GymTheme } from "./theme";
+import type { GymBrand } from "./brand";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { ApiError, SESSION_ENDED, api, auth } from "./api";
@@ -17,6 +18,9 @@ export type StaffOrg = {
   branch_code?: string | null;
   /** e.g. POWERFIT-S0003; null for Manima support access. */
   staff_id?: string | null;
+  /** White-label: the gym's own name, logo and colours replace Gym-OS everywhere its staff look. */
+  white_label?: boolean;
+  brand?: GymBrand | null;
   /** Theme to use (the default look unless the gym has the paid custom-themes add-on). */
   theme?: GymTheme | null;
   /** What this login may do (role defaults adjusted per person when the gym uses custom staff permissions). */
@@ -90,7 +94,8 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
     // UI hint only: the API checks every call again
     can: (p) => !org || org.role === "owner" || !org.permissions || org.permissions.includes(p),
     switchOrg: (id) => { auth.setOrg(id); },
-    logout: () => { auth.clear(); router.replace("/login"); },
+    // a white-label gym's staff go back to their gym's own login page
+    logout: () => { auth.clear(); router.replace(org?.white_label && org.gym_code ? `/g/${org.gym_code}` : "/login"); },
   };
   if (blocked) return (
     <div className="bg-grid flex h-screen flex-col items-center justify-center gap-3 p-6 text-center">
@@ -103,7 +108,7 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
   );
   if (offline && !me) return (
     <div className="bg-grid flex h-screen flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-2xl font-bold">Can&apos;t reach Gym-OS right now</h1>
+      <h1 className="text-2xl font-bold">Can&apos;t reach the server right now</h1>
       <p className="max-w-md text-slate-600">The server may be restarting. You are still logged in.</p>
       <button className="text-sm font-semibold text-brand-600" onClick={() => { setOffline(false); reload(); }}>Try again</button>
     </div>

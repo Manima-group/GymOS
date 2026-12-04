@@ -13,6 +13,7 @@ import {
 } from "@/components/admin/copy";
 import { cx, useLoad } from "@/components/ui";
 import { api, auth, fmtDate, fmtTime } from "@/lib/api";
+import type { WhiteLabelAdmin } from "./white-label";
 import type { ThemeAdmin } from "./appearance";
 
 /* ---------------- Types ---------------- */
@@ -31,6 +32,7 @@ export type Detail = {
   branches: { id: number; name: string; area: string; code: string; is_active: boolean; members: number }[];
   staff: { name: string; role: string; is_active: boolean; last_login_at: string | null }[];
   theme?: ThemeAdmin;
+  white_label?: WhiteLabelAdmin;
 };
 export type Feature = { key: string; name: string; category: string; description?: string; is_globally_enabled: boolean };
 export type Plan = { id: number; code: string; name: string; price_monthly: number; price_yearly: number; limits: Record<string, number>; features: string[] };

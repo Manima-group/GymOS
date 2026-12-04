@@ -25,8 +25,8 @@ def configure_logging() -> None:
     log.setLevel(logging.INFO)
     log.propagate = False
 
-# Bigger allowance for the Excel/CSV member import (the endpoint itself stops at 5 MB of file data).
-UPLOAD_PATHS = ("/api/v1/members/import",)
+# Bigger allowance for the Excel/CSV member import and white-label images (each endpoint stops at 5 MB of file data).
+UPLOAD_PATHS = ("/api/v1/members/import", "/api/v1/branding/upload")
 UPLOAD_MAX = 6 * 1024 * 1024
 
 

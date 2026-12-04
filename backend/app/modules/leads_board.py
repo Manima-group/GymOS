@@ -321,8 +321,9 @@ def form_info(code: str, db: Session = Depends(get_db)):
     org, feats = _form_org(db, code)
     branches = list(db.scalars(select(Branch).where(Branch.org_id == org.id, Branch.is_active.is_(True))
                                .order_by(Branch.id)))
-    return {"gym_name": org.name, "gym_code": org.gym_code,
-            "logo_url": (org.branding or {}).get("logo_url") if "white_label" in feats else None,
+    wl = "white_label" in feats
+    return {"gym_name": org.name, "gym_code": org.gym_code, "white_label": wl,
+            "logo_url": (org.branding or {}).get("logo_url") if wl else None,
             "branches": [{"code": b.code, "name": b.name, "area": b.area} for b in branches]}
 
 

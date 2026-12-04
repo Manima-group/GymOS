@@ -6,6 +6,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import brand
 from app.core.codes import ensure_code_free, gym_code_problem, next_staff_code, find_org_by_code, normalize_gym_code, suggest_gym_code
 from app.core.config import get_settings
 from app.core.db import get_db
@@ -108,13 +109,13 @@ def gym_code_suggest(name: str = Query(min_length=2, max_length=160), code: str 
 
 @router.get("/gym/{code}", dependencies=[limit_ip("gym_lookup", 60, 600)])
 def gym_by_code(code: str, db: Session = Depends(get_db)):
-    """Staff login page branding: the gym's name and logo for a gym code. Identification only, never access."""
+    """Login page branding: the gym's name and logo for a gym code (and, for a white-label gym, its cover photo,
+    welcome line, colours and app icons). Identification only, never access."""
     org = find_org_by_code(db, code[:20])
     if not org or org.status == OrgStatus.cancelled:
         raise not_found("Gym")
-    branding = org.branding or {}
-    return {"gym_code": org.gym_code, "name": org.name, "logo_url": branding.get("logo_url"),
-            "primary_color": branding.get("primary_color")}
+    p = brand.profile(db, org)
+    return {**p, "primary_color": p["accent"]}
 
 
 @router.post("/signup", status_code=201, dependencies=[limit_ip("signup", 5, 3600)])
@@ -141,11 +142,18 @@ def branch_landing(code: str, db: Session = Depends(get_db)):
     feats = enabled_features(db, org)
     return {
         "branch_code": b.code, "branch_name": b.name, "area": b.area, "address": b.address,
-        "gym_name": org.name, "branding": org.branding if "white_label" in feats else {},
+        "gym_name": org.name, "branding": _landing_branding(db, org, feats),
         "rotating_qr": "qr_rotating" in feats, "enquiry_enabled": "crm" in feats,
         # the phone is asked for its location only when this branch actually checks it
         "location_check": b.latitude is not None and b.longitude is not None and b.checkin_location_required,
     }
+
+
+def _landing_branding(db: Session, org: Organization, feats: set[str]) -> dict:
+    if not brand.is_on(feats):
+        return {}
+    p = brand.profile(db, org, feats)
+    return {"logo_url": p["logo_url"], "primary_color": p["accent"], "app_name": p["app_name"], "white_label": True}
 
 
 @router.post("/branches/{code}/enquiry", status_code=201, dependencies=[limit_ip("enquiry", 10, 3600)])

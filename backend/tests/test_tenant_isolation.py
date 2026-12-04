@@ -79,6 +79,7 @@ def _fill(gym: Api, tag: str) -> dict:
                                           "member_id": m["id"]}).json()["id"]
     ids["expense"] = gym.post("/expenses", {"category": "rent", "amount": 1000}).json()["id"]
     ids["addon"] = gym.post("/plan-addons", {"name": "Locker", "price": 300}).json()["id"]
+    ids["banner"] = gym.post("/branding/banners", {"title": f"Offer {tag}"}).json()["id"]
     with SessionLocal() as db:  # a payment link without calling Razorpay
         link = OnlinePaymentLink(org_id=gym.org_id, purpose="member", member_id=m["id"], subscription_id=ids["sub"],
                                  amount=Decimal(100), provider_link_id=f"plink_{tag}{time.time_ns()}")
@@ -129,13 +130,15 @@ def _param_value(path: str, name: str, ids: dict):
         return ids["staff"]
     if name == "key":
         return "profile"
+    if name == "kind":  # white-label image slot, not an id
+        return "photo"
     return {
         "member_id": ids["member"], "branch_id": ids["branch"], "payment_id": ids["payment"],
         "attendance_id": ids["attendance"], "lead_id": ids["lead"], "package_id": ids["package"],
         "class_id": ids["class"], "booking_id": ids["booking"], "template_id": ids["template"],
         "measurement_id": ids["measurement"], "product_id": ids["product"], "sale_id": ids["sale"],
         "expense_id": ids["expense"], "link_id": ids["link"], "addon_id": ids["addon"],
-        "request_id": ids["request"],
+        "request_id": ids["request"], "banner_id": ids["banner"],
     }[name]
 
 
@@ -179,6 +182,8 @@ def _call(api: Api, method: str, path: str, ids: dict):
     if path.endswith("/members/import"):
         return api.post(path, files={"file": ("m.csv", b"Full name,Phone\nX Y,9123456780\n")},
                         params={"dry_run": False})
+    if path.startswith("/branding/banners"):  # strict body (unknown fields refused)
+        return getattr(api, method.lower())(path, {"title": "Swept banner"})
     body = _body(ids)
     for prefix, extra in BODY_OVERRIDES.items():
         if path.startswith(prefix):

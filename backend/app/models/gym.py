@@ -4,7 +4,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    JSON, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, case,
+    JSON, Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey, Index, Integer, LargeBinary, Numeric, String, Text,
+    UniqueConstraint, case,
 )
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -357,3 +358,34 @@ class TodoDone(Base):
     ref_id: Mapped[int] = mapped_column(Integer)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class BrandAsset(Base):
+    """An image the gym uploaded for its own app (feature white_label): logo, cover, photo, banner, app icon.
+    Stored re-encoded (never the original file) so it can be served publicly and safely."""
+    __tablename__ = "brand_assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # logo | cover | photo | banner | icon192 | icon512
+    content_type: Mapped[str] = mapped_column(String(20))  # image/png | image/jpeg
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    sha: Mapped[str] = mapped_column(String(16))  # part of the public URL, so links change when the image does
+    width: Mapped[int] = mapped_column(Integer, default=0)
+    height: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class GymBanner(Base, TimestampMixin):
+    """An offer, event or announcement that rotates at the top of the member home (feature white_label)."""
+    __tablename__ = "gym_banners"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(14), default="offer")  # offer | event | announcement
+    title: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(String(200), default="")
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("brand_assets.id", ondelete="SET NULL"))
+    link_url: Mapped[str] = mapped_column(String(300), default="")
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)

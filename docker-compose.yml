@@ -35,6 +35,11 @@ services:
       context: ./frontend
       args: { NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:-http://localhost:8000/api/v1}" }
     restart: unless-stopped
+    environment:
+      # server-side lookups (gym pages, custom domains) go straight to the API container
+      INTERNAL_API_URL: http://api:8000/api/v1
+      # our own addresses; any other address is looked up as a white-label gym's own domain
+      APP_HOSTS: "${APP_DOMAIN:-localhost},localhost"
     depends_on: [api]
     ports: ["127.0.0.1:3000:3000"]
 

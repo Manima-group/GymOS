@@ -1,5 +1,13 @@
 # HTTPS for Gym-OS. Caddy gets and renews free Let's Encrypt certificates automatically.
 # Set APP_DOMAIN and API_DOMAIN in the .env next to docker-compose.yml and point both DNS records at this server.
+{
+	# White-label gyms' own web addresses (docs/WHITE_LABEL.md): a certificate is fetched on the first visit, but only
+	# for an address Manima registered for a gym with white-label on (the API answers this check).
+	on_demand_tls {
+		ask http://api:8000/api/v1/public/domain-check
+	}
+}
+
 {$APP_DOMAIN} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -13,4 +21,14 @@
 	}
 	# the API reads the visitor's IP from the right-most X-Forwarded-For entry, which Caddy sets
 	reverse_proxy api:8000
+}
+
+# Any other address pointed at this server: a gym's own domain (e.g. app.powerfitgym.in, CNAME to APP_DOMAIN).
+https:// {
+	tls {
+		on_demand
+	}
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy web:3000
 }

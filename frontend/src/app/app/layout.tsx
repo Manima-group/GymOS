@@ -1,6 +1,6 @@
 "use client";
 import {
-  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound, AlarmClock, Sparkles, History } from "lucide-react";
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, Smartphone, UserPlus, Users, UsersRound, AlarmClock, Sparkles, History } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppLocationBanner } from "@/components/checkin-settings";
@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { href: "/app/branches", label: "Branches & QR", icon: Building2, group: "Your gym" },
   { href: "/app/staff", label: "Staff", icon: UsersRound, roles: ["owner", "manager"], perm: "staff.read", group: "Your gym" },
   { href: "/app/activity", label: "Activity log", icon: History, feature: "activity_log", optional: true, roles: ["owner"], group: "Your gym", hint: "Who did what in your gym" },
+  { href: "/app/branding", label: "Your gym's app", icon: Smartphone, feature: "white_label", optional: true, roles: ["owner", "manager"], group: "Your gym", hint: "Logo, banners and your own login pages" },
   { href: "/app/settings", label: "Settings", icon: Settings, roles: ["owner"], group: "Your gym" },
 ];
 

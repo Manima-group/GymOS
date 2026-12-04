@@ -4,7 +4,7 @@ import { api, auth } from "@/lib/api";
 import { AffixInput, Button, ErrorBox, Field, Input, useSubmit } from "./ui";
 
 /** Phone + OTP login for gym members. */
-export function OtpLogin({ onDone }: { onDone: () => void }) {
+export function OtpLogin({ onDone, gymCode }: { onDone: () => void; gymCode?: string }) {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -16,7 +16,7 @@ export function OtpLogin({ onDone }: { onDone: () => void }) {
       e.preventDefault();
       run(async () => {
         if (!sent) {
-          const r = await api("/auth/otp/request", { body: { phone }, org: false });
+          const r = await api("/auth/otp/request", { body: { phone, gym_code: gymCode || undefined }, org: false });
           setSent(true); setDevOtp(r.dev_otp ?? null);
         } else {
           auth.clear();

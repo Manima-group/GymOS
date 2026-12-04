@@ -1,12 +1,11 @@
 "use client";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useParams } from "next/navigation";
+import { StaffLogin } from "@/components/staff-login";
 import { normalizeGymCode } from "@/lib/api";
 
-/** Short staff login link for a gym, e.g. /g/POWERFIT (printed on staff cards; a subdomain can point here later). */
+/** The gym's own staff login link, e.g. /g/POWERFIT (printed on staff cards). A white-label gym shows its own
+ * full-screen login here, and staff can add it to their phone's home screen as the gym's app. */
 export default function GymLoginLink() {
   const { code } = useParams<{ code: string }>();
-  const router = useRouter();
-  useEffect(() => { router.replace(`/login?gym=${encodeURIComponent(normalizeGymCode(code ?? ""))}`); }, [code, router]);
-  return null;
+  return <StaffLogin fixedCode={normalizeGymCode(code ?? "")} />;
 }

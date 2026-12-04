@@ -7,7 +7,7 @@ import { OtpLogin } from "@/components/otp-login";
 import { Button, Spinner, useLoad } from "@/components/ui";
 import { ApiError, api, auth, fmtDate } from "@/lib/api";
 
-type Landing = { branch_code: string; branch_name: string; area: string; gym_name: string; branding: { primary_color?: string; logo_url?: string };
+type Landing = { branch_code: string; branch_name: string; area: string; gym_name: string; branding: { primary_color?: string; logo_url?: string; app_name?: string; white_label?: boolean };
   rotating_qr: boolean; enquiry_enabled: boolean; location_check: boolean };
 
 type Ok = { duplicate: boolean; message: string; at_local: string; member: { name: string }; branch: { name: string; area: string }; warning?: string | null; celebrate?: string | null;
@@ -93,7 +93,7 @@ function CheckIn() {
     <div className="min-h-screen bg-slate-50">
       <div className="px-6 pb-16 pt-10 text-center text-white" style={{ background: color }}>
         {g.branding.logo_url && <img src={g.branding.logo_url} alt="" className="mx-auto mb-3 h-14" />}
-        <h1 className="text-2xl font-bold">{g.gym_name}</h1>
+        <h1 className="text-2xl font-bold">{g.branding.app_name ?? g.gym_name}</h1>
         <p className="mt-1 flex items-center justify-center gap-1 text-sm opacity-80"><MapPin className="h-4 w-4" />{g.branch_name} • {g.area}</p>
       </div>
       <div className="mx-auto -mt-10 max-w-sm px-4">
@@ -131,7 +131,7 @@ function CheckIn() {
         {loggedIn && step !== "login" && (
           <p className="mt-4 text-center text-xs text-slate-400">Not you? <button className="underline" onClick={() => { auth.clear(); setLoggedIn(false); }}>Log out</button></p>
         )}
-        <p className="mt-8 text-center text-xs text-slate-400">Powered by Gym-OS</p>
+        {!g.branding.white_label && <p className="mt-8 text-center text-xs text-slate-400">Powered by Gym-OS</p>}
       </div>
     </div>
   );

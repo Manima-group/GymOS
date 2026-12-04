@@ -77,7 +77,7 @@ export const FEATURE_HELP: Record<string, string> = {
   pos: "Sell supplements and merchandise with stock tracking.",
   qr_rotating: "The check-in QR changes every few seconds so it cannot be shared by photo.",
   geofence: "Check-in only works when the phone is physically at the gym.",
-  white_label: "Show the gym's own logo and colours instead of Gym-OS branding.",
+  white_label: "The gym's own app: its logo, colours, cover photo, banners and login pages, an installable phone app with its icon, and no Gym-OS branding for its members and staff. Set its own web address in the White-label tab.",
   ai: "AI helpers for insights and member engagement.",
 };
 
