@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, LocateFixed, MapPin, MonitorSmartphone, Plus } from "lucide-react";
 import { CheckinSettings, LocationBanner, type CheckinBranch } from "@/components/checkin-settings";
 import { PageHeader } from "@/components/shell";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Spinner, useLoad, useSubmit } from "@/components/ui";
-import { api, openAuthed } from "@/lib/api";
+import { ApiError, api, openAuthed } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 type B = CheckinBranch & { area: string; code: string; address: string; checkin_url: string };
@@ -69,21 +69,38 @@ export default function Branches() {
 
 function LiveQr({ branch, onClose }: { branch: B; onClose: () => void }) {
   const [payload, setPayload] = useState<string>("");
+  const [problem, setProblem] = useState("");
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
-    let t: ReturnType<typeof setTimeout>;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
     const tick = async () => {
-      const r = await api(`/branches/${branch.id}/live-qr`);
-      setPayload(r.payload);
-      t = setTimeout(tick, Math.max(5, r.refresh_seconds - 5) * 1000);
+      try {
+        const r = await api(`/branches/${branch.id}/live-qr`);
+        if (stopped) return;
+        setPayload(r.payload);
+        setProblem("");
+        t = setTimeout(tick, Math.max(5, r.refresh_seconds - 5) * 1000);
+      } catch (e) {
+        if (stopped) return;
+        // Logged out: stop polling; the session sends this tab to the login page.
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { stopped = true; close.current(); return; }
+        // Server restarting or Wi-Fi drop: hide the stale code and keep trying.
+        setPayload("");
+        setProblem("Can't reach the server. Retrying…");
+        t = setTimeout(tick, 10_000);
+      }
     };
     tick();
-    return () => clearTimeout(t);
+    return () => { stopped = true; clearTimeout(t); };
   }, [branch.id]);
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink p-6 text-white" onClick={onClose}>
       <div className="text-3xl font-bold">{branch.name}</div>
       <div className="mb-6 text-slate-300">{branch.area} • Scan to check in</div>
       {payload ? <QrSvg text={payload} /> : <Spinner />}
+      {problem && <div className="mt-4 text-sm text-amber-300">{problem}</div>}
       <div className="mt-6 text-sm text-slate-400">Code refreshes automatically. Tap anywhere to close.</div>
     </div>
   );
