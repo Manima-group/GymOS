@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, or_, select
 
+from app.core import gst
 from app.core.audit import audit
+from app.core.errors import bad_request
 from app.core.codes import member_display_id, strip_gym_prefix
 from app.core.deps import TenantContext, require
 from app.core.entitlements import check_limit
@@ -18,6 +20,20 @@ from app.models import (
 router = APIRouter(tags=["members"])
 
 
+def _clean_gst(data: dict) -> dict:
+    """Upper-case and check a member's GSTIN; its first two digits set the member's GST state."""
+    if data.get("gstin"):
+        g = data["gstin"].strip().upper()
+        if not gst.valid_gstin(g):
+            raise bad_request("That GSTIN doesn't look right. It has 15 characters, e.g. 36ABCDE1234F1Z5.")
+        data["gstin"], data["state_code"] = g, g[:2]
+    elif "gstin" in data:
+        data["gstin"] = None
+    if data.get("state_code") and data["state_code"] not in gst.STATES:
+        raise bad_request("Unknown GST state code")
+    return data
+
+
 class MemberIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     phone: str = Field(min_length=10, max_length=15)
@@ -28,6 +44,8 @@ class MemberIn(BaseModel):
     emergency_contact: str | None = None
     notes: str = ""
     all_branch_access: bool = False
+    gstin: str | None = Field(None, max_length=15)
+    state_code: str | None = Field(None, pattern="^[0-9]{2}$")
     lead_id: int | None = None  # converting an enquiry
 
 
@@ -41,6 +59,8 @@ class MemberPatch(BaseModel):
     notes: str | None = None
     all_branch_access: bool | None = None
     status: MemberStatus | None = None
+    gstin: str | None = Field(None, max_length=15)
+    state_code: str | None = Field(None, pattern="^[0-9]{2}$")
 
 
 def current_subscription(ctx_db, member_id: int) -> MemberSubscription | None:
@@ -59,8 +79,13 @@ def sub_out(s: MemberSubscription | None) -> dict | None:
         return None
     return {"id": s.id, "plan_id": s.plan_id, "plan_name": s.plan.name, "start_date": s.start_date,
             "end_date": s.end_date, "status": s.status.value, "price": s.price, "discount": s.discount,
-            "amount_paid": s.amount_paid, "amount_due": s.amount_due,
-            "days_left": (s.end_date - date.today()).days, "branch_id": s.branch_id}
+            "amount_paid": s.amount_paid, "amount_due": s.amount_due, "credit": s.credit,
+            "days_left": (s.end_date - date.today()).days, "branch_id": s.branch_id,
+            "due_date": s.due_date if s.amount_due > 0 else None,
+            "overdue": bool(s.amount_due > 0 and s.due_date < date.today()),
+            "visits_allowed": s.visits_allowed, "visits_used": s.visits_used, "visits_left": s.visits_left,
+            "admission_fee": s.admission_fee, "addons": s.addons or [], "notes": s.notes,
+            "changed_from_id": s.changed_from_id, "change_kind": s.change_kind}
 
 
 def member_out(m: Member, sub: MemberSubscription | None = None, gym_code: str | None = None) -> dict:
@@ -68,6 +93,7 @@ def member_out(m: Member, sub: MemberSubscription | None = None, gym_code: str |
             "gender": m.gender, "dob": m.dob, "joined_on": m.joined_on, "home_branch_id": m.home_branch_id,
             "status": m.status.value, "all_branch_access": m.all_branch_access, "notes": m.notes,
             "emergency_contact": m.emergency_contact, "has_app_login": m.user_id is not None,
+            "gstin": m.gstin, "state_code": m.state_code,
             "subscription": sub_out(sub)}
 
 
@@ -124,12 +150,14 @@ def create_member(body: MemberIn, ctx: TenantContext = Depends(require("members.
     ctx.owned(Branch, branch_id)
     check_limit(ctx.db, ctx.org, "max_members")
     phone = normalize_phone(body.phone)
+    g = _clean_gst({"gstin": body.gstin, "state_code": body.state_code})
     if ctx.db.scalar(select(Member.id).where(Member.org_id == ctx.org_id, Member.phone == phone)):
         raise HTTPException(status.HTTP_409_CONFLICT, "A member with this phone already exists")
     seq = next_seq(ctx.db, ctx.org_id, "member_seq")
     m = Member(org_id=ctx.org_id, home_branch_id=branch_id, member_code=f"M{seq:05d}",
                full_name=body.full_name, phone=phone, email=body.email, gender=body.gender, dob=body.dob,
-               emergency_contact=body.emergency_contact, notes=body.notes, all_branch_access=body.all_branch_access)
+               emergency_contact=body.emergency_contact, notes=body.notes, all_branch_access=body.all_branch_access,
+               gstin=g["gstin"], state_code=g["state_code"])
     ctx.db.add(m)
     if body.lead_id:
         lead = ctx.owned(Lead, body.lead_id)
@@ -162,7 +190,7 @@ def get_member(member_id: int, ctx: TenantContext = Depends(require("members.rea
 @router.patch("/members/{member_id}")
 def update_member(member_id: int, body: MemberPatch, ctx: TenantContext = Depends(require("members.write", "members"))):
     m = ctx.owned(Member, member_id)
-    data = body.model_dump(exclude_unset=True)
+    data = _clean_gst(body.model_dump(exclude_unset=True))
     if data.get("home_branch_id"):
         ctx.owned(Branch, data["home_branch_id"])
     for k, v in data.items():

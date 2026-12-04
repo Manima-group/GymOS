@@ -21,6 +21,7 @@ const REASON_LABEL: Record<string, string> = {
   too_far: "Too far", location_denied: "Location denied", location_inaccurate: "Location inaccurate",
   outside_hours: "Outside hours", membership_inactive: "Membership inactive", wrong_branch: "Wrong branch",
   not_a_member: "Not a member", qr_expired: "QR expired", duplicate: "Already checked in",
+  no_visits_left: "No visits left", dues_overdue: "Dues overdue",
 };
 const FLAG_LABEL: Record<string, string> = {
   near_edge: "Near the edge", low_accuracy: "Low GPS accuracy", no_branch_location: "Branch location not set",

@@ -10,8 +10,8 @@ import { ApiError, api, auth, fmtDate } from "@/lib/api";
 type Landing = { branch_code: string; branch_name: string; area: string; gym_name: string; branding: { primary_color?: string; logo_url?: string };
   rotating_qr: boolean; enquiry_enabled: boolean; location_check: boolean };
 
-type Ok = { duplicate: boolean; message: string; at_local: string; member: { name: string }; branch: { name: string; area: string };
-  subscription: { plan_name: string; end_date: string; days_left: number; amount_due: number } | null };
+type Ok = { duplicate: boolean; message: string; at_local: string; member: { name: string }; branch: { name: string; area: string }; warning?: string | null;
+  subscription: { plan_name: string; end_date: string; days_left: number; amount_due: number; visits_allowed?: number | null; visits_left?: number | null } | null };
 type Refused = { code: string; message: string };
 
 /** What the member can do about each refusal (the server's message comes first). */
@@ -26,6 +26,8 @@ const NEXT_STEP: Record<string, string> = {
   not_a_member: "Make sure you logged in with the mobile number you gave the gym.",
   qr_expired: "Scan the live QR code on the reception screen again.",
   rate_limited: "Please wait a few minutes, or ask the front desk to check you in.",
+  no_visits_left: "Buy a new pack at the front desk and you can check in straight away.",
+  dues_overdue: "Pay at the front desk (cash, UPI or card) and scan again.",
 };
 
 type Fix = { latitude?: number; longitude?: number; accuracy?: number; timedOut?: boolean };
@@ -147,9 +149,11 @@ function Success({ ok }: { ok: Ok }) {
         <p className="mt-8 rounded-2xl bg-white/15 px-5 py-3 text-sm">
           {s.plan_name} valid till <b>{fmtDate(s.end_date)}</b>
           {s.days_left <= 7 && <span className="block font-semibold text-amber-100">Only {s.days_left} days left. Renew at the desk.</span>}
-          {s.amount_due > 0 && <span className="block font-semibold text-amber-100">Pending dues: ₹{s.amount_due}</span>}
+          {!!s.visits_allowed && <span className="block font-semibold">{s.visits_left} of {s.visits_allowed} visits left</span>}
+          {s.amount_due > 0 && !ok.warning && <span className="block font-semibold text-amber-100">Pending dues: ₹{s.amount_due}</span>}
         </p>
       )}
+      {ok.warning && <p className="mt-4 max-w-sm rounded-2xl bg-amber-400 px-5 py-3 text-sm font-semibold text-amber-950">{ok.warning}</p>}
       <Link href="/me" className="mt-8 text-sm font-semibold text-white underline underline-offset-4">View my membership</Link>
     </main>
   );

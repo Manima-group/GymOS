@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import {
-  Bell, CheckCircle2, Circle, CreditCard, ExternalLink, KeyRound, Lock, Mail, MessageCircle, Palette, Puzzle, QrCode, Receipt, Smartphone, Store,
+  AlarmClock, Bell, CheckCircle2, Circle, ShieldBan, ShieldCheck, CreditCard, ExternalLink, KeyRound, Lock, Mail, MessageCircle, Palette, Puzzle, QrCode, Receipt, Smartphone, Store,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
 import { AppearanceSettings } from "@/components/appearance-settings";
@@ -9,7 +9,7 @@ import { SignOutEverywhereCard, TwoStepCard } from "@/components/security";
 import { PageHeader } from "@/components/shell";
 import { toast } from "@/components/toast";
 import {
-  AffixInput, Badge, Button, Card, ErrorBox, Field, Input, Spinner, Table, Td, Toggle, cx, statusLabel, useLoad, useSubmit,
+  AffixInput, Badge, Button, Card, ChoiceCards, ErrorBox, Field, Input, Select, Spinner, Table, Td, Toggle, cx, statusLabel, useLoad, useSubmit,
 } from "@/components/ui";
 import { EXTRA_FEATURES, api, auth, fmtDate, inr, normalizeGymCode } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -17,6 +17,7 @@ import { useSession } from "@/lib/session";
 const TABS: { key: string; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { key: "gym", label: "Gym details", icon: Store },
   { key: "payments", label: "Payments & messages", icon: CreditCard },
+  { key: "billing", label: "GST & dues", icon: AlarmClock },
   { key: "features", label: "Extra features", icon: Puzzle },
   { key: "appearance", label: "Appearance", icon: Palette },
   { key: "plan", label: "Your Gym-OS plan", icon: Receipt },
@@ -44,6 +45,7 @@ export default function Settings() {
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="min-w-0 space-y-6">
           {tab === "gym" && <><GymCode /><GymDetails /></>}
           {tab === "payments" && <PaymentsAndMessages />}
+          {tab === "billing" && <BillingRules />}
           {tab === "features" && <ExtraFeatures />}
           {tab === "appearance" && <AppearanceSettings />}
           {tab === "plan" && <GymOsPlan />}
@@ -146,6 +148,50 @@ function GymDetails() {
         <div className="flex justify-end"><Button loading={busy}>Save changes</Button></div>
       </form>
     </Card>
+  );
+}
+
+type Billing = { dues_rule: "off" | "warn" | "block"; dues_grace_days: number; state_code: string | null; state_from_gstin: boolean; states: Record<string, string> };
+
+/** GST state (place of supply) and what QR check-in does when a member's balance is overdue. */
+function BillingRules() {
+  const { has } = useSession();
+  const x = useLoad<Billing>(() => api("/settings/billing"));
+  const [f, setF] = useState<Billing | null>(null);
+  const { busy, error, run } = useSubmit();
+  useEffect(() => { if (x.data) setF(x.data); }, [x.data]);
+  if (!f) return <Spinner />;
+  const save = () => run(async () => {
+    const r = await api<Billing>("/settings/billing", { method: "PUT", body: { dues_rule: f.dues_rule, dues_grace_days: f.dues_grace_days, state_code: f.state_code || undefined } });
+    setF(r); toast.success("Saved");
+  });
+  return (
+    <>
+      <Card title="GST on receipts" subtitle="Members in your state get CGST + SGST. Members whose GSTIN or state is elsewhere get IGST.">
+        <Field label="Your state" hint={f.state_from_gstin ? "Taken from your GSTIN (Gym details)." : "Used when you have no GSTIN."}>
+          <Select value={f.state_code ?? ""} disabled={f.state_from_gstin} onChange={(e) => setF({ ...f, state_code: e.target.value })}>
+            <option value="">Select state</option>
+            {Object.entries(f.states).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n} ({c})</option>)}
+          </Select>
+        </Field>
+      </Card>
+      {has("dues_tracking") ? (
+        <Card title="When a member's balance is overdue" subtitle="Applies to QR check-in. The desk can always see the balance, and a manager can let them in.">
+          <ChoiceCards columns={3} value={f.dues_rule} onChange={(v) => setF({ ...f, dues_rule: v })} options={[
+            { value: "off", label: "Let them in", description: "Only reminders are sent", icon: CheckCircle2 },
+            { value: "warn", label: "Let in with a warning", description: "Their phone shows the amount due", icon: ShieldCheck },
+            { value: "block", label: "Stop at check-in", description: "They pay at the desk first", icon: ShieldBan },
+          ]} />
+          {f.dues_rule !== "off" && (
+            <div className="mt-5 max-w-xs"><Field label="Grace period" hint="Days after the due date before this applies">
+              <AffixInput suffix="days" type="number" min={0} max={60} value={f.dues_grace_days} onChange={(e) => setF({ ...f, dues_grace_days: Number(e.target.value) })} />
+            </Field></div>
+          )}
+        </Card>
+      ) : <OffCard icon={AlarmClock} title="Dues & due dates" text="Part payments with a due date, an overdue list, and a check-in rule." />}
+      <ErrorBox error={error} />
+      <div className="flex justify-end"><Button loading={busy} onClick={save}>Save changes</Button></div>
+    </>
   );
 }
 

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import gst
 from app.core.codes import member_display_id
 from app.core.audit import audit
 from app.core.db import utcnow
@@ -17,8 +18,8 @@ from app.core.errors import bad_request
 from app.core.sequences import next_seq
 from app.core.setup import ensure_live
 from app.models import (
-    Branch, Member, MemberSubscription, MembershipPlan, Organization, Payment, PaymentMethod, PtSubscription,
-    SubscriptionStatus,
+    Branch, Member, MemberSubscription, MembershipPlan, Organization, Payment, PaymentMethod, PlanAddon,
+    PtSubscription, SubscriptionStatus,
 )
 from app.modules.members import sub_out
 from app.modules.notify import queue
@@ -35,6 +36,9 @@ class PlanIn(BaseModel):
     all_branch_access: bool = False
     max_freeze_days: int = Field(0, ge=0, le=365)
     description: str = ""
+    admission_fee: Decimal = Field(Decimal(0), ge=0)
+    visit_limit: int | None = Field(None, ge=1, le=1000)
+    tax_inclusive: bool = True
 
 
 class PlanPatch(BaseModel):
@@ -45,12 +49,23 @@ class PlanPatch(BaseModel):
     max_freeze_days: int | None = Field(None, ge=0, le=365)
     description: str | None = None
     is_active: bool | None = None
+    admission_fee: Decimal | None = Field(None, ge=0)
+    visit_limit: int | None = Field(None, ge=1, le=1000)
+    tax_inclusive: bool | None = None
 
 
 def plan_out(p: MembershipPlan) -> dict:
     return {"id": p.id, "name": p.name, "duration_days": p.duration_days, "price": p.price,
             "all_branch_access": p.all_branch_access, "max_freeze_days": p.max_freeze_days,
-            "description": p.description, "is_active": p.is_active}
+            "description": p.description, "is_active": p.is_active, "admission_fee": p.admission_fee,
+            "visit_limit": p.visit_limit, "tax_inclusive": p.tax_inclusive}
+
+
+def _check_plan_features(ctx: TenantContext, data: dict) -> None:
+    if data.get("visit_limit") and "visit_plans" not in ctx.features:
+        raise bad_request("Visit-based plans aren't switched on for your gym")
+    if data.get("admission_fee") and "membership_tools" not in ctx.features:
+        raise bad_request("Admission fees aren't switched on for your gym")
 
 
 @router.get("/membership-plans")
@@ -63,6 +78,7 @@ def list_plans(include_inactive: bool = False, ctx: TenantContext = Depends(requ
 
 @router.post("/membership-plans", status_code=201)
 def create_plan(body: PlanIn, ctx: TenantContext = Depends(require("plans.write", "memberships"))):
+    _check_plan_features(ctx, body.model_dump())
     p = MembershipPlan(org_id=ctx.org_id, **body.model_dump())
     ctx.db.add(p)
     ctx.db.commit()
@@ -72,6 +88,7 @@ def create_plan(body: PlanIn, ctx: TenantContext = Depends(require("plans.write"
 @router.patch("/membership-plans/{plan_id}")
 def update_plan(plan_id: int, body: PlanPatch, ctx: TenantContext = Depends(require("plans.write", "memberships"))):
     p = ctx.owned(MembershipPlan, plan_id)
+    _check_plan_features(ctx, body.model_dump(exclude_unset=True))
     for k, v in body.model_dump(exclude_unset=True).items():
         setattr(p, k, v)
     ctx.db.commit()
@@ -84,6 +101,7 @@ class PaymentIn(BaseModel):
     method: PaymentMethod = PaymentMethod.cash
     reference: str | None = Field(None, max_length=120)
     notes: str = ""
+    next_due_on: date | None = None  # part payment: when the rest is due (dues_tracking)
 
 
 def _notify_channel(features: set[str]) -> str:
@@ -111,11 +129,13 @@ def post_payment(db: Session, org: Organization, features: set[str], user_id: in
     tax = (body.amount * rate / (100 + rate)).quantize(TWO, ROUND_HALF_UP) if rate else Decimal(0)
     p = Payment(org_id=org.id, branch_id=target.branch_id if target else member.home_branch_id, member_id=member.id,
                 subscription_id=sub.id if sub else None, pt_subscription_id=pt_sub.id if pt_sub else None,
-                invoice_no=invoice_no, amount=body.amount, tax_amount=tax,
+                invoice_no=invoice_no, amount=body.amount, tax_amount=tax, igst=gst.is_interstate(org, member),
                 method=body.method, reference=body.reference, notes=body.notes, recorded_by=user_id)
     db.add(p)
     if target is not None:
         target.amount_paid += body.amount
+    if sub is not None and body.next_due_on and sub.amount_due > 0:
+        sub.balance_due_on = body.next_due_on
     db.flush()
     channel = _notify_channel(features)
     recipient = member.email if channel == "email" else member.phone
@@ -130,7 +150,8 @@ def post_payment(db: Session, org: Organization, features: set[str], user_id: in
 
 def payment_out(p: Payment) -> dict:
     return {"id": p.id, "invoice_no": p.invoice_no, "member_id": p.member_id, "subscription_id": p.subscription_id,
-            "branch_id": p.branch_id, "amount": p.amount, "tax_amount": p.tax_amount, "method": p.method.value,
+            "branch_id": p.branch_id, "amount": p.amount, "tax_amount": p.tax_amount, **gst.split(p.tax_amount, p.igst),
+            "method": p.method.value,
             "reference": p.reference, "paid_at": p.paid_at, "recorded_by": p.recorded_by, "status": p.status,
             "refunded_amount": p.refunded_amount, "net_amount": p.net_amount, "void_reason": p.void_reason,
             "voided_at": p.voided_at, "pt_subscription_id": p.pt_subscription_id}
@@ -142,6 +163,37 @@ class SubscribeIn(BaseModel):
     start_date: date | None = None
     discount: Decimal = Field(Decimal(0), ge=0)
     payment: PaymentIn | None = None
+    addon_ids: list[int] = Field(default_factory=list, max_length=10)
+    waive_admission: bool = False
+    balance_due_on: date | None = None
+    notes: str = Field("", max_length=500)
+
+
+def sale_price(ctx: TenantContext, plan: MembershipPlan, member: Member, addon_ids: list[int],
+               waive_admission: bool) -> tuple[Decimal, Decimal, list[dict]]:
+    """(total price, admission fee, add-on lines) for selling this plan to this member now.
+    Admission fee applies to a member's first membership only. Tax-exclusive plans get GST added."""
+    admission = Decimal(0)
+    if plan.admission_fee and not waive_admission and "membership_tools" in ctx.features:
+        had = ctx.db.scalar(select(func.count()).select_from(MemberSubscription).where(
+            MemberSubscription.member_id == member.id, MemberSubscription.status != SubscriptionStatus.cancelled))
+        if not had:
+            admission = Decimal(plan.admission_fee)
+    addons: list[dict] = []
+    if addon_ids:
+        if "membership_tools" not in ctx.features:
+            raise bad_request("Add-ons aren't switched on for your gym")
+        for aid in dict.fromkeys(addon_ids):
+            a = ctx.owned(PlanAddon, aid, "Add-on")
+            if not a.is_active:
+                raise bad_request(f"{a.name} is no longer sold")
+            addons.append({"id": a.id, "name": a.name, "price": str(a.price)})
+    base = Decimal(plan.price) + admission + sum((Decimal(a["price"]) for a in addons), Decimal(0))
+    rate = Decimal(ctx.org.tax_percent or 0)
+    if not plan.tax_inclusive and rate:
+        base, admission = gst.add_tax(base, rate), gst.add_tax(admission, rate)
+        addons = [{**a, "price": str(gst.add_tax(Decimal(a["price"]), rate))} for a in addons]
+    return base, admission, addons
 
 
 @router.post("/members/{member_id}/subscriptions", status_code=201)
@@ -153,7 +205,8 @@ def subscribe(member_id: int, body: SubscribeIn,
     plan = ctx.owned(MembershipPlan, body.plan_id)
     if not plan.is_active:
         raise bad_request("Plan is inactive")
-    if body.discount > plan.price:
+    price, admission, addons = sale_price(ctx, plan, member, body.addon_ids, body.waive_admission)
+    if body.discount > price:
         raise bad_request("Discount exceeds price")
     latest_end = ctx.db.scalar(select(func.max(MemberSubscription.end_date)).where(
         MemberSubscription.member_id == member.id,
@@ -162,7 +215,10 @@ def subscribe(member_id: int, body: SubscribeIn,
                                 else date.today())
     sub = MemberSubscription(org_id=ctx.org_id, branch_id=member.home_branch_id, member_id=member.id, plan_id=plan.id,
                              start_date=start, end_date=start + timedelta(days=plan.duration_days - 1),
-                             price=plan.price, discount=body.discount, amount_paid=Decimal(0))
+                             price=price, discount=body.discount, amount_paid=Decimal(0),
+                             admission_fee=admission, addons=addons, notes=body.notes,
+                             visits_allowed=plan.visit_limit if "visit_plans" in ctx.features else None,
+                             balance_due_on=body.balance_due_on if "dues_tracking" in ctx.features else None)
     ctx.db.add(sub)
     ctx.db.flush()
     ctx.db.refresh(sub)
@@ -231,6 +287,13 @@ def _reduce_paid(ctx: TenantContext, p: Payment, amount: Decimal) -> None:
         target = ctx.db.get(model, ref) if ref else None
         if target:
             target.amount_paid = max(Decimal(0), target.amount_paid - amount)
+    if p.subscription_id:  # money moved to a new plan by a plan change: the new plan's credit shrinks too
+        nxt = ctx.db.scalar(select(MemberSubscription).where(MemberSubscription.changed_from_id == p.subscription_id,
+                                                             MemberSubscription.change_kind == "change_plan"))
+        while nxt is not None:
+            nxt.credit = max(Decimal(0), nxt.credit - amount)
+            nxt = ctx.db.scalar(select(MemberSubscription).where(MemberSubscription.changed_from_id == nxt.id,
+                                                                 MemberSubscription.change_kind == "change_plan"))
 
 
 @router.post("/payments/{payment_id}/void")
@@ -301,31 +364,72 @@ def list_payments(
 
 @router.get("/payments/{payment_id}/receipt", response_class=HTMLResponse)
 def receipt(payment_id: int, ctx: TenantContext = Depends(require("payments.read", "invoices"))):
-    """Printable receipt (browser 'Save as PDF' — no PDF dependency needed)."""
+    """Printable receipt / GST tax invoice (browser 'Save as PDF' — no PDF dependency needed)."""
     p = ctx.owned(Payment, payment_id)
     m, b, org = ctx.db.get(Member, p.member_id), ctx.db.get(Branch, p.branch_id), ctx.org
     sub = ctx.db.get(MemberSubscription, p.subscription_id) if p.subscription_id else None
     e = html.escape
-    rows = f"<tr><td>{e(sub.plan.name)} ({sub.start_date:%d %b %Y} – {sub.end_date:%d %b %Y})</td>" \
-           f"<td>₹{p.amount}</td></tr>" if sub else f"<tr><td>{e(p.notes or 'Payment')}</td><td>₹{p.amount}</td></tr>"
-    if p.pt_subscription_id:
+
+    def row(label: str, amount, cls: str = "") -> str:
+        a = str(amount)
+        a = f"−₹{a[1:]}" if a.startswith("-") else f"₹{a}"
+        return f'<tr class="{cls}"><td>{label}</td><td>{a}</td></tr>'
+
+    rows = ""
+    if sub:
+        extras = Decimal(sub.admission_fee or 0) + sum((Decimal(a["price"]) for a in sub.addons or []), Decimal(0))
+        rows += row(f"{e(sub.plan.name)} ({sub.start_date:%d %b %Y} – {sub.end_date:%d %b %Y})"
+                    + (f" · {sub.visits_allowed} visits" if sub.visits_allowed else ""), sub.price - extras)
+        if sub.admission_fee:
+            rows += row("Admission fee", sub.admission_fee)
+        for a in sub.addons or []:
+            rows += row(f"Add-on: {e(a['name'])}", a["price"])
+        if sub.discount:
+            rows += row("Discount", f"-{sub.discount}")
+        if sub.credit:
+            rows += row("Paid on earlier plan", f"-{sub.credit}")
+        rows += row("<b>Membership total</b>", f"<b>{sub.price - sub.discount - sub.credit}</b>", "sum")
+    elif p.pt_subscription_id:
         pt = ctx.db.get(PtSubscription, p.pt_subscription_id)
-        rows = f"<tr><td>Personal training: {e(pt.package.name)} ({pt.sessions_total} sessions, " \
-               f"{pt.start_date:%d %b %Y} – {pt.end_date:%d %b %Y})</td><td>₹{p.amount}</td></tr>"
-    gst = f"<p>GSTIN: {e(org.gstin)}</p>" if org.gstin else ""
-    tax = f"<p>Includes GST ₹{p.tax_amount}</p>" if p.tax_amount else ""
+        rows += row(f"Personal training: {e(pt.package.name)} ({pt.sessions_total} sessions, "
+                    f"{pt.start_date:%d %b %Y} – {pt.end_date:%d %b %Y})", pt.price - pt.discount)
+    else:
+        rows += row(e(p.notes or "Payment"), p.amount)
+    rows += row(f"<b>Paid now ({e(p.method.value.upper())})</b>", f"<b>{p.amount}</b>", "sum")
+    if sub and sub.amount_due > 0 and p.status != "void":
+        due = f" (by {sub.due_date:%d %b %Y})" if "dues_tracking" in ctx.features else ""
+        rows += row(f"Balance due{due}", sub.amount_due, "due")
+
+    tax_html = ""
+    if p.tax_amount:
+        rate = Decimal(org.tax_percent or 0)
+        parts = gst.split(p.tax_amount, p.igst)
+        lines = [("Taxable value", p.amount - p.tax_amount)]
+        if p.igst:
+            lines.append((f"IGST @ {rate.normalize()}%", parts["igst"]))
+        else:
+            half = (rate / 2).normalize()
+            lines += [(f"CGST @ {half}%", parts["cgst"]), (f"SGST @ {half}%", parts["sgst"])]
+        tax_html = "<table class='tax'>" + "".join(row(k, v) for k, v in lines) + "</table>"
+        tax_html += f"<p class='muted'>SAC {gst.SAC_FITNESS} · Place of supply: " \
+                    f"{e(gst.STATES.get(gst.member_state(m) or gst.gym_state(org) or '', '—'))}</p>"
+    status_html = ""
+    if p.status == "void":
+        status_html = f'<p class="void">VOID — {e(p.void_reason)}</p>'
+    elif p.refunded_amount:
+        status_html = f"<p><b>Refunded ₹{p.refunded_amount}</b> (net ₹{p.net_amount})</p>"
     from app.modules.desk_tools import receipt_upi_block  # local import: desk_tools imports billing
     upi = receipt_upi_block(org, ctx.features, sub, p.invoice_no) if p.status != "void" else ""
-    if p.status == "void":
-        tax += f'<p class="void">VOID — {e(p.void_reason)}</p>'
-    elif p.refunded_amount:
-        tax += f"<p><b>Refunded ₹{p.refunded_amount}</b> (net ₹{p.net_amount})</p>"
+    title = "Tax invoice" if org.gstin and p.tax_amount else "Receipt"
+    gstin = f"<p>GSTIN: {e(org.gstin)}</p>" if org.gstin else ""
+    member_gst = f"<br>GSTIN: {e(m.gstin)}" if m.gstin else ""
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>{e(p.invoice_no)}</title>
-<style>body{{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#0f172a}}
-table{{width:100%;border-collapse:collapse}}td{{padding:8px;border-bottom:1px solid #e2e8f0}}
-td:last-child{{text-align:right}}.muted{{color:#64748b}}.void{{color:#dc2626;font-weight:700;font-size:20px}}@media print{{button{{display:none}}}}</style></head><body>
-<h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gst}
-<h3>Receipt {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} (ID {e(member_display_id(org.gym_code, m.member_code))})
-<br>Phone: {e(m.phone)}</p><table>{rows}<tr><td><b>Total paid ({e(p.method.value.upper())})</b></td>
-<td><b>₹{p.amount}</b></td></tr></table>{tax}{upi}
+<style>body{{font-family:system-ui,sans-serif;max-width:640px;margin:32px auto;color:#0f172a;padding:0 16px}}
+table{{width:100%;border-collapse:collapse;margin-top:8px}}td{{padding:8px;border-bottom:1px solid #e2e8f0}}
+td:last-child{{text-align:right;white-space:nowrap}}tr.sum td{{border-top:2px solid #0f172a}}tr.due td{{color:#b45309;font-weight:600}}
+table.tax td{{font-size:14px;color:#334155;padding:6px 8px}}.muted{{color:#64748b;font-size:14px}}
+.void{{color:#dc2626;font-weight:700;font-size:20px}}@media print{{button{{display:none}}}}</style></head><body>
+<h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gstin}
+<h3>{title} {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} (ID {e(member_display_id(org.gym_code, m.member_code))})
+<br>Phone: {e(m.phone)}{member_gst}</p><table>{rows}</table>{tax_html}{status_html}{upi}
 <p class="muted">Powered by Gym-OS</p><button onclick="window.print()">Print / Save PDF</button></body></html>"""
