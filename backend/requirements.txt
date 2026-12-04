@@ -16,6 +16,6 @@ openpyxl>=3.1.5
 python-multipart>=0.0.34
 sentry-sdk[fastapi]>=3.0.2
 # security floors for packages pulled in indirectly (known vulnerabilities below these versions)
-starlette>=0.47.2
+starlette>=0.52.1
 h11>=0.16
 pillow>=13.0.0
