@@ -61,7 +61,7 @@ def scorecard(days: int = Query(30, ge=1, le=365), ctx: TenantContext = Depends(
     ids = [s.user_id for s in staff]
     card: dict[int, dict] = defaultdict(lambda: {
         "payments": 0, "collected": 0.0, "members_added": 0, "memberships_sold": 0, "renewals": 0,
-        "desk_checkins": 0, "leads_added": 0, "leads_converted": 0, "voids": 0, "refunds": 0,
+        "desk_checkins": 0, "leads_added": 0, "leads_contacted": 0, "leads_converted": 0, "voids": 0, "refunds": 0,
         "todo_done": 0, "days_present": 0})
     for uid, n, amt in ctx.db.execute(
             select(Payment.recorded_by, func.count(), func.coalesce(func.sum(Payment.amount - Payment.refunded_amount), 0))
@@ -85,7 +85,7 @@ def scorecard(days: int = Query(30, ge=1, le=365), ctx: TenantContext = Depends(
         card[uid]["todo_done"] = n
     for a in ctx.db.scalars(select(AuditLog).where(
             AuditLog.org_id == ctx.org_id, AuditLog.user_id.in_(ids), AuditLog.created_at >= since,
-            AuditLog.action.in_(["member.create", "subscription.create", "lead.create", "lead.status",
+            AuditLog.action.in_(["member.create", "subscription.create", "lead.create", "lead.contact", "lead.status",
                                  "payment.void", "payment.refund"]))):
         c = card[a.user_id]
         d = a.data or {}
@@ -96,6 +96,8 @@ def scorecard(days: int = Query(30, ge=1, le=365), ctx: TenantContext = Depends(
             c["renewals"] += 1 if d.get("renewal") else 0
         elif a.action == "lead.create":
             c["leads_added"] += 1
+        elif a.action == "lead.contact":
+            c["leads_contacted"] += 1
         elif a.action == "lead.status" and d.get("after") == "converted":
             c["leads_converted"] += 1
         elif a.action == "payment.void":

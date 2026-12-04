@@ -260,6 +260,23 @@ class Lead(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(20), default="new")  # new | contacted | trial | converted | lost
     follow_up_on: Mapped[date | None] = mapped_column(Date)
     notes: Mapped[str] = mapped_column(Text, default="")
+    # leads board (feature leads_pro)
+    assigned_to: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    lost_reason: Mapped[str | None] = mapped_column(String(120))
+    last_contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    contact_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class LeadNote(Base):
+    """One touch with an enquiry: a call, WhatsApp, visit, trial or a plain note (feature leads_pro)."""
+    __tablename__ = "lead_notes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[int] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(12), default="note")  # note | call | whatsapp | visit | trial
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Notification(Base, TimestampMixin):

@@ -40,6 +40,7 @@ FEATURES: dict[str, tuple[str, str]] = {
     "staff_permissions": ("Custom permissions for each staff member", "core"),
     "staff_scorecard": ("Staff scorecard", "growth"),
     "activity_log": ("Gym activity log (who did what)", "core"),
+    "leads_pro": ("Leads board: follow-ups, contact history, website enquiry form & conversion by source", "growth"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
@@ -47,7 +48,7 @@ FEATURES: dict[str, tuple[str, str]] = {
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
           "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
           "membership_tools", "visit_plans", "dues_tracking", "owner_insights",
-          "member_engage", "staff_permissions", "staff_scorecard", "activity_log"]
+          "member_engage", "staff_permissions", "staff_scorecard", "activity_log", "leads_pro"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -94,6 +95,9 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
                        "memberships sold and renewed, desk check-ins, enquiries converted, cancellations, to-dos done.",
     "activity_log": "A searchable log of who did what in the gym (members, payments, plans, staff, settings), "
                     "visible to the owner.",
+    "leads_pro": "Enquiries become a sales board: who to follow up today, a contact history for each enquiry, "
+                 "an owner per enquiry, lost reasons, conversion by source, a website enquiry form at /e/GYMCODE, "
+                 "and Excel import and export of enquiries. Needs the leads (CRM) feature.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }

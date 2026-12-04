@@ -165,7 +165,7 @@ def _gym_routes():
 
 
 BODY_OVERRIDES = {  # routes whose fields clash with the shared test body
-    "/leads/": {"status": "contacted"},
+    "/leads/": {"status": "contacted", "kind": "call"},
     "/pos/products/": {"category": "other", "reason": "purchase"},
     "/renewal-requests/": {"status": "done"},
 }

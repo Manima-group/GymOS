@@ -201,7 +201,7 @@ class LeadIn(BaseModel):
     phone: str = Field(min_length=10, max_length=15)
     branch_id: int | None = None
     interest: str = ""
-    source: str = Field("walk_in", pattern="^(qr|walk_in|referral|ads|other)$")
+    source: str = Field("walk_in", pattern="^(qr|walk_in|referral|ads|website|instagram|other)$")
     follow_up_on: date | None = None
     notes: str = ""
 
