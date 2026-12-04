@@ -67,6 +67,11 @@ class TenantContext:
     branch_id: int | None  # None = all branches
     features: set[str] = field(default_factory=set)
     impersonating: bool = False
+    grants: list[str] = field(default_factory=list)  # per-staff extras (feature staff_permissions)
+    revokes: list[str] = field(default_factory=list)
+
+    def can(self, perm: str) -> bool:
+        return has_permission(self.role, perm, self.grants, self.revokes)
 
     @property
     def org_id(self) -> int:
@@ -128,7 +133,10 @@ def get_tenant(
             log_db.commit()
     features = enabled_features(db, org)
     rls.enter_tenant(db, org.id)  # second lock: from here on the database itself only shows this gym's rows
-    return TenantContext(db, user, org, role, branch_id, features, imp)
+    grants, revokes = [], []
+    if ou and "staff_permissions" in features:
+        grants, revokes = list(ou.perm_grants or []), list(ou.perm_revokes or [])
+    return TenantContext(db, user, org, role, branch_id, features, imp, grants, revokes)
 
 
 def require(perm: str, feature: str | None = None):
@@ -141,7 +149,7 @@ def require(perm: str, feature: str | None = None):
                 {"code": "feature_not_in_plan", "feature": feature,
                  "message": "This feature is not available on your plan. Upgrade to unlock it."},
             )
-        if not has_permission(ctx.role, perm):
+        if not ctx.can(perm):
             raise forbidden(f"Missing permission: {perm}")
         return ctx
 

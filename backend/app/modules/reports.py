@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from app.core import themes
 from app.core.audit import audit
 from app.core.codes import ensure_code_free, staff_display_id
+from app.core.permissions import GRANTABLE_KEYS
 from app.core.deps import TenantContext, get_tenant, require
 from app.core.entitlements import effective_limits, usage
 from app.core.errors import forbidden
@@ -127,7 +128,10 @@ def context(ctx: TenantContext = Depends(get_tenant)):
             "gym_code": o.gym_code, "logo_url": (o.branding or {}).get("logo_url"),
             "branch_name": branch.name if branch else None, "branch_code": branch.code if branch else None,
             "staff_id": staff_display_id(o.gym_code, ou.staff_code) if ou else None,
-            "theme": themes.effective(ctx.db, o, ctx.features)}
+            "theme": themes.effective(ctx.db, o, ctx.features),
+            # what this login may do; the UI hides what it can't (the API checks again on every call)
+            "permissions": sorted(k for k in GRANTABLE_KEYS | {"staff.write", "settings.write"} if ctx.can(k)),
+            "extra_permissions": ctx.grants, "removed_permissions": ctx.revokes}
 
 
 @router.get("/settings")
@@ -231,6 +235,9 @@ def create_lead(body: LeadIn, ctx: TenantContext = Depends(require("leads.write"
                 interest=body.interest, source=body.source, follow_up_on=body.follow_up_on or date.today(),
                 notes=body.notes)
     ctx.db.add(lead)
+    ctx.db.flush()
+    audit(ctx.db, "lead.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="lead", entity_id=lead.id,
+          name=lead.full_name)
     ctx.db.commit()
     return lead_out(lead)
 
@@ -238,7 +245,12 @@ def create_lead(body: LeadIn, ctx: TenantContext = Depends(require("leads.write"
 @router.patch("/leads/{lead_id}")
 def update_lead(lead_id: int, body: LeadPatch, ctx: TenantContext = Depends(require("leads.write", "crm"))):
     lead = ctx.owned(Lead, lead_id)
-    for k, v in body.model_dump(exclude_unset=True).items():
+    data = body.model_dump(exclude_unset=True)
+    before = lead.status
+    for k, v in data.items():
         setattr(lead, k, v)
+    if data.get("status") and data["status"] != before:
+        audit(ctx.db, "lead.status", user_id=ctx.user.id, org_id=ctx.org_id, entity="lead", entity_id=lead.id,
+              name=lead.full_name, before=before, after=data["status"])
     ctx.db.commit()
     return lead_out(lead)

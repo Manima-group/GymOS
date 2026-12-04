@@ -195,5 +195,7 @@ def update_member(member_id: int, body: MemberPatch, ctx: TenantContext = Depend
         ctx.owned(Branch, data["home_branch_id"])
     for k, v in data.items():
         setattr(m, k, v)
+    audit(ctx.db, "member.update", user_id=ctx.user.id, org_id=ctx.org_id, entity="member", entity_id=m.id,
+          name=m.full_name, fields=sorted(data))
     ctx.db.commit()
     return member_out(m, current_subscription(ctx.db, m.id), ctx.org.gym_code)

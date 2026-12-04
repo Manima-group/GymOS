@@ -223,6 +223,9 @@ def subscribe(member_id: int, body: SubscribeIn,
     ctx.db.flush()
     ctx.db.refresh(sub)
     payment = record_payment(ctx, member, sub, body.payment) if body.payment else None
+    audit(ctx.db, "subscription.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="subscription",
+          entity_id=sub.id, name=member.full_name, plan=plan.name, price=str(price),
+          renewal=bool(latest_end))
     if plan.all_branch_access and not member.all_branch_access:
         member.all_branch_access = True
     ctx.db.commit()

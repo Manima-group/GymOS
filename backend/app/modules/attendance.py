@@ -13,7 +13,6 @@ from app.core.db import get_db, utcnow
 from app.core.deps import TenantContext, get_current_user, require
 from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import bad_request, forbidden, not_found
-from app.core.permissions import has_permission
 from app.core.ratelimit import client_ip
 from app.core.security import verify_rotating_qr_token
 from app.core.setup import ensure_live
@@ -235,14 +234,14 @@ def manual_checkin(body: ManualCheckinIn, request: Request,
     try:
         sub = _validate_membership(ctx.db, member, branch)
     except HTTPException:
-        if not (body.force and has_permission(ctx.role, "subscriptions.write")):
+        if not (body.force and ctx.can("subscriptions.write")):
             raise
         sub = current_subscription(ctx.db, member.id)
     warning = None
     dues = dues_block(ctx.org, ctx.features, sub)
     if dues:
         warning = f"{_dues_text(dues[1], dues[2])} Collect it before the member trains."
-        if dues[0] == "block" and not (body.force and has_permission(ctx.role, "subscriptions.write")):
+        if dues[0] == "block" and not (body.force and ctx.can("subscriptions.write")):
             raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
                                 {"code": "dues_overdue", "message": f"{_dues_text(dues[1], dues[2])} "
                                  "Collect the balance first, or a manager can let them in.",

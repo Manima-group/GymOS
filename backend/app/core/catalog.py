@@ -37,6 +37,9 @@ FEATURES: dict[str, tuple[str, str]] = {
     "dues_tracking": ("Part payments with due dates, overdue list & check-in dues rule", "payments"),
     "owner_insights": ("Today's to-do, drop-off alerts, money forecast & weekly report", "growth"),
     "member_engage": ("Member app: streaks, milestones, gym crowd level, nudges, today's workout & renew in app", "engagement"),
+    "staff_permissions": ("Custom permissions for each staff member", "core"),
+    "staff_scorecard": ("Staff scorecard", "growth"),
+    "activity_log": ("Gym activity log (who did what)", "core"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
@@ -44,7 +47,7 @@ FEATURES: dict[str, tuple[str, str]] = {
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
           "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
           "membership_tools", "visit_plans", "dues_tracking", "owner_insights",
-          "member_engage"]
+          "member_engage", "staff_permissions", "staff_scorecard", "activity_log"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -85,6 +88,12 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
                      "badges, how busy the gym is right now and the quietest time later today, reminders "
                      "that matter to them, today's workout from their plan, and a Renew button (pays online "
                      "when Razorpay is connected, otherwise asks the desk).",
+    "staff_permissions": "The owner can switch individual permissions on or off for each staff member, on top of "
+                         "their role (for example, let one front-desk person cancel payments).",
+    "staff_scorecard": "What each staff member did over a period: payments taken and amount, members added, "
+                       "memberships sold and renewed, desk check-ins, enquiries converted, cancellations, to-dos done.",
+    "activity_log": "A searchable log of who did what in the gym (members, payments, plans, staff, settings), "
+                    "visible to the owner.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }
