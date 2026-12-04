@@ -146,5 +146,6 @@ export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
   { key: "visit_plans", name: "Visit-based plans", what: "Sell plans by visits, e.g. 20 visits in 60 days. Each QR check-in uses one visit." },
   { key: "dues_tracking", name: "Dues & due dates", what: "Part payments with a due date, an overdue list, automatic reminders, and a check-in rule for overdue members." },
   { key: "owner_insights", name: "Owner insights", what: "A daily list of who to contact, members going quiet, the money coming in over the next weeks, and a Monday report on WhatsApp or email." },
+  { key: "member_engage", name: "Member motivation", what: "Weekly workout streaks, milestone badges, how busy the gym is right now, personal reminders, today's workout and a Renew button in the member app." },
   { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
 ];

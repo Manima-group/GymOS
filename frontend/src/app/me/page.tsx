@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import { CalendarCheck, LogOut, QrCode, Receipt } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { FadeIn, ProgressRing, Stagger, StaggerItem } from "@/components/motion";
+import { Milestones, Nudges, StreakCard, type Boost } from "@/components/me-boost";
+import { CrowdCard, WorkoutToday } from "@/components/me-gym";
 import { MyClasses, MyPlans } from "@/components/me-programs";
+import { RenewCard } from "@/components/me-renew";
 import { VisitsMeter } from "@/components/membership-actions";
 import { OtpLogin } from "@/components/otp-login";
 import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/components/ui";
@@ -22,6 +25,7 @@ export default function MemberHome() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   useEffect(() => setAuthed(!!auth.token), []);
   const gyms = useLoad<Gym[]>(() => (authed ? api("/me/gyms", { org: false }) : Promise.resolve([])), [authed]);
+  const boost = useLoad<Boost[]>(() => (authed ? api("/me/boost", { org: false }).catch(() => []) : Promise.resolve([])), [authed]);
 
   useEffect(() => { applyTheme(gyms.data?.[0]?.theme); }, [gyms.data]);
   if (authed === null) return <Spinner />;
@@ -42,6 +46,7 @@ export default function MemberHome() {
         <Empty title="No membership found">No gym membership is linked to this number yet. Ask your gym to register your mobile number.</Empty>
       ) : (<>{gyms.data.map((g) => {
         const s = g.subscription;
+        const bx = boost.data?.find((x) => x.member_id === g.member_id);
         const visitsThisMonth = g.recent_visits.filter((v) => new Date(v).getMonth() === new Date().getMonth()).length;
         return (
           <Stagger key={g.member_id} className="mb-6 space-y-4">
@@ -69,6 +74,8 @@ export default function MemberHome() {
               </div>
             </div>
             </StaggerItem>
+            {bx && <StaggerItem><Nudges b={bx} /></StaggerItem>}
+            {bx && <StaggerItem><StreakCard b={bx} onChange={boost.reload} /></StaggerItem>}
             <StaggerItem className="grid grid-cols-2 gap-3">
               <div className="rounded-3xl bg-white p-4 shadow-soft ring-1 ring-slate-200/70">
                 <div className="flex items-center gap-3">
@@ -80,6 +87,10 @@ export default function MemberHome() {
                 <QrCode className="h-6 w-6" /><div className="mt-2 font-bold">Check in</div><div className="text-xs text-white/80">or scan the poster QR</div>
               </a>
             </StaggerItem>
+            {bx && <StaggerItem><WorkoutToday b={bx} /></StaggerItem>}
+            {bx && <StaggerItem><CrowdCard b={bx} /></StaggerItem>}
+            {bx && <StaggerItem><Milestones b={bx} /></StaggerItem>}
+            {bx && <StaggerItem><RenewCard b={bx} onChange={() => { boost.reload(); gyms.reload(); }} /></StaggerItem>}
             <StaggerItem>
             <Card title="Payments">
               {g.payments.length ? <ul className="space-y-2 text-sm">{g.payments.map((p) => (

@@ -133,3 +133,11 @@ Also: plans take `admission_fee`, `visit_limit`, `tax_inclusive`; selling takes 
 - `GET /insights/dropoffs?branch_id=` — regulars whose last 14 days fall well below their usual weekly visits, and new members who never came. Each has `reason`, `usual_per_week`, `recent_per_week`, `whatsapp_url`.
 - `GET /insights/forecast?days=30&branch_id=` (7–90, needs `reports.read`) — renewals weighted by recent visits (likely / unsure / at risk) times the gym's own renewal rate (0.7 until there is history), plus dues due and overdue, split by week.
 - `GET /insights/weekly?week_start=` (needs `reports.read`) — last Monday–Sunday: collected and change, check-ins, busiest hour, new members, renewals, top plan, going quiet, overdue, anomalies (cancelled or refunded payments by one staff member). `text` is the message sent to owners every Monday from 9 AM (email, plus WhatsApp when `reminders_whatsapp` is on).
+
+## Member app pack — feature `member_engage` (Dec 2026, alembic i7j8mem13, off by default)
+- `GET /me/boost` — per gym: weekly streak (`goal`, `this_week`, `week_days`, `current`, `best`), totals, earned `milestones` and `next_milestone`, `crowd` (people checked in during the last 90 min, level quiet/moderate/busy, usual check-ins per hour for this weekday over 4 weeks, quietest hour later today), `nudges`, today's `workout` (next plan day, one step per visit since the plan started; needs `workouts`), and `renew` (plans with the member's price, `pay_online`, open request, upcoming membership).
+- `PUT /me/goal` `{member_id, weekly_goal 1–7}`.
+- `POST /me/renew` `{member_id, plan_id}` — Razorpay connected: returns `{mode: "pay", link}`; the webhook creates the membership (starts after the current one) and records the payment. Otherwise `{mode: "request"}`: one open renewal request per member. `DELETE /me/renew/{request_id}` cancels it.
+- Staff: `GET /renewal-requests?status=open`, `POST /renewal-requests/{id}/close` `{status: done|cancelled}`. Open requests also appear on the owner's to-do (`kind: "request"`).
+- QR check-in returns `celebrate` when the visit earns a milestone or completes the weekly goal.
+- Saturdays from 9 AM: members one or two workouts short of keeping a 2+ week streak get `streak_nudge` (once per week).
