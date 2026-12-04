@@ -166,6 +166,23 @@ def create_member(body: MemberIn, ctx: TenantContext = Depends(require("members.
                   name=lead.full_name, before=lead.status, after="converted")
         lead.status = "converted"
     ctx.db.flush()
+    if body.lead_id and lead.referred_by_member_id and "referrals" in ctx.features:
+        from app.core import growth
+        reward = growth.reward_referrer(ctx.db, ctx.org, lead, m)
+        if reward and reward.status == "given":
+            from app.jobs.daily import member_channels
+            from app.modules.notify import queue
+            ref = ctx.db.get(Member, reward.referrer_member_id)
+            for ch in member_channels(ctx.features):
+                to = ref.email if ch == "email" else ref.phone
+                if to:
+                    queue(ctx.db, org_id=ctx.org_id, member_id=ref.id, channel=ch, recipient=to,
+                          template="referral_reward", payload={"name": ref.full_name.split()[0], "gym": ctx.org.name,
+                                                               "friend": m.full_name.split()[0],
+                                                               "days": reward.reward_days},
+                          dedupe_key=f"referral:{reward.lead_id}:{ch}")
+            audit(ctx.db, "referral.reward", user_id=ctx.user.id, org_id=ctx.org_id, entity="member",
+                  entity_id=ref.id, name=ref.full_name, friend=m.full_name, days=reward.reward_days)
     audit(ctx.db, "member.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="member", entity_id=m.id,
           name=m.full_name)
     ctx.db.commit()

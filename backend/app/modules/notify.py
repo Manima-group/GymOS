@@ -40,6 +40,13 @@ TEMPLATES = {
     "owner_weekly_report": "{gym} last week: {summary} Details: {url}",
     "streak_nudge": "Hi {name}, {text} - {gym}",
     "owner_checkin_digest": "{gym} check-ins. {summary}. Review them here: {url}",
+    # free text from the gym (bulk messages and reworded automations). WhatsApp/MSG91 need an approved
+    # template named gym_message with one variable for the text.
+    "gym_message": "{text}",
+    "win_back": "Hi {name}, we miss you at {gym}! Come back this week{offer}.",
+    "welcome": "Welcome to {gym}, {name}! Show your QR at the desk or scan the poster to check in. See you at the gym 💪",
+    "referral_reward": "Hi {name}, your friend {friend} just joined {gym}! We've added {days} free days to your "
+                       "membership. Thank you for spreading the word 🙌",
     "saas_renewal_due": "Your Gym-OS {plan} subscription for {gym} renews on {date}. Amount ₹{amount}.",
     "saas_suspended": "Your Gym-OS subscription for {gym} is suspended due to non-payment. Renew to restore access.",
 }
@@ -121,14 +128,15 @@ def send_otp(phone: str, template: str, payload: dict) -> str:
 
 
 def queue(db: Session, *, org_id: int | None, channel: str, recipient: str, template: str,
-          payload: dict, member_id: int | None = None, dedupe_key: str | None = None) -> bool:
+          payload: dict, member_id: int | None = None, dedupe_key: str | None = None,
+          campaign_id: int | None = None) -> bool:
     """Add to outbox. Returns False if a notification with the same dedupe_key already exists."""
     if dedupe_key and db.scalar(select(Notification.id).where(Notification.dedupe_key == dedupe_key)):
         return False
     try:
         with db.begin_nested():
             db.add(Notification(org_id=org_id, member_id=member_id, channel=channel, recipient=recipient,
-                                template=template, payload=payload, dedupe_key=dedupe_key))
+                                template=template, payload=payload, dedupe_key=dedupe_key, campaign_id=campaign_id))
     except IntegrityError:
         return False
     return True

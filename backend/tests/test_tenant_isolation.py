@@ -87,6 +87,7 @@ def _fill(gym: Api, tag: str) -> dict:
         db.add(req)
         db.commit()
         ids["link"], ids["request"] = link.id, req.id
+    ids["coupon"] = gym.post("/coupons", {"code": f"OFF{tag}", "kind": "percent", "value": 10}).json()["id"]
     for k, v in ids.items():
         assert v, (k, v)
     return ids
@@ -135,7 +136,7 @@ def _param_value(path: str, name: str, ids: dict):
         "class_id": ids["class"], "booking_id": ids["booking"], "template_id": ids["template"],
         "measurement_id": ids["measurement"], "product_id": ids["product"], "sale_id": ids["sale"],
         "expense_id": ids["expense"], "link_id": ids["link"], "addon_id": ids["addon"],
-        "request_id": ids["request"],
+        "request_id": ids["request"], "coupon_id": ids["coupon"],
     }[name]
 
 
@@ -168,6 +169,7 @@ BODY_OVERRIDES = {  # routes whose fields clash with the shared test body
     "/leads/": {"status": "contacted", "kind": "call"},
     "/pos/products/": {"category": "other", "reason": "purchase"},
     "/renewal-requests/": {"status": "done"},
+    "/coupons/": {"code": "HACK1", "kind": "percent", "value": 5},
 }
 
 

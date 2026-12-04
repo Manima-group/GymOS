@@ -13,12 +13,12 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import extract, func, select, update
 from sqlalchemy.orm import Session
 
-from app.core import checkin, ratelimit
+from app.core import checkin, growth, ratelimit
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.entitlements import enabled_features, org_is_operational
 from app.models import (
-    Attendance, CheckinAttempt, Member, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, PtSubscription, StaffRole,
+    Attendance, CheckinAttempt, Coupon, Member, MemberStatus, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, PtSubscription, StaffRole,
     SubscriptionStatus,
 )
 from app.modules.notify import dispatch_queued, queue
@@ -67,13 +67,42 @@ def expire_subscriptions(db: Session, today: date) -> int:
     return len(rows)
 
 
+class _Rules:
+    """Which automatic messages go out and in what words. Without the message_automation feature every
+    built-in reminder is on with the standard wording (the behaviour before the feature existed)."""
+
+    def __init__(self, db: Session, org: Organization, feats: set[str]):
+        self.db, self.org, self.feats = db, org, feats
+        self.custom = "message_automation" in feats
+        self.rules = growth.automation_rules(org) if self.custom else {}
+
+    def on(self, rule: str) -> bool:
+        if not self.custom:
+            return rule not in ("win_back", "welcome")  # new rules only exist with the feature
+        return bool(self.rules[rule]["on"])
+
+    def days(self, rule: str, default):
+        return self.rules[rule].get("days") or default if self.custom else default
+
+    def send(self, rule: str, m: Member, template: str, payload: dict, key: str) -> None:
+        if not self.on(rule):
+            return
+        text = self.rules.get(rule, {}).get("text") if self.custom else ""
+        if text:
+            values = {"name": m.full_name.split()[0], "gym": self.org.name, **{k: str(v) for k, v in payload.items()}}
+            _send_member(self.db, self.org, m, self.feats, "gym_message", {"text": growth.fill(text, values)}, key)
+        else:
+            _send_member(self.db, self.org, m, self.feats, template, payload, key)
+
+
 def member_reminders(db: Session, org: Organization, today: date) -> None:
     feats = enabled_features(db, org)
     if not member_channels(feats):
         return
+    rules = _Rules(db, org, feats)
     live = [SubscriptionStatus.active, SubscriptionStatus.frozen]
     # renewal due
-    for days in RENEWAL_DAYS:
+    for days in rules.days("renewal", RENEWAL_DAYS) if rules.on("renewal") else ():
         target = today + timedelta(days=days)
         for s, m in db.execute(select(MemberSubscription, Member).join(Member).where(
                 MemberSubscription.org_id == org.id, MemberSubscription.status.in_(live),
@@ -82,18 +111,18 @@ def member_reminders(db: Session, org: Organization, today: date) -> None:
                 MemberSubscription.member_id == m.id, MemberSubscription.start_date > s.end_date,
                 MemberSubscription.status.in_(live)))
             if not renewed:
-                _send_member(db, org, m, feats, "renewal_due", {"plan": s.plan.name, "end_date": f"{s.end_date:%d %b}"},
-                             f"renew:{s.id}:{days}")
+                rules.send("renewal", m, "renewal_due", {"plan": s.plan.name, "end_date": f"{s.end_date:%d %b}"},
+                           f"renew:{s.id}:{days}")
     # just expired (yesterday)
     for s, m in db.execute(select(MemberSubscription, Member).join(Member).where(
             MemberSubscription.org_id == org.id, MemberSubscription.end_date == today - timedelta(days=1))):
-        _send_member(db, org, m, feats, "membership_expired", {"end_date": f"{s.end_date:%d %b}"}, f"expired:{s.id}")
+        rules.send("expired", m, "membership_expired", {"end_date": f"{s.end_date:%d %b}"}, f"expired:{s.id}")
     # dues pending (weekly, Mondays)
     if today.weekday() == 0:
         for s, m in db.execute(select(MemberSubscription, Member).join(Member).where(
                 MemberSubscription.org_id == org.id, MemberSubscription.status.in_(live),
                 MemberSubscription.amount_due > 0)):
-            _send_member(db, org, m, feats, "dues_pending", {"amount": str(s.amount_due)}, f"dues:{s.id}:{today}")
+            rules.send("dues", m, "dues_pending", {"amount": str(s.amount_due)}, f"dues:{s.id}:{today}")
     # part payments with a due date (dues_tracking): 2 days before, and the day after it is missed
     if "dues_tracking" in feats:
         for s, m in db.execute(select(MemberSubscription, Member).join(Member).where(
@@ -101,14 +130,15 @@ def member_reminders(db: Session, org: Organization, today: date) -> None:
                 MemberSubscription.amount_due > 0,
                 MemberSubscription.balance_due_on.in_([today + timedelta(days=2), today - timedelta(days=1)]))):
             when = "soon" if s.balance_due_on > today else "missed"
-            _send_member(db, org, m, feats, "dues_pending", {"amount": str(s.amount_due)},
-                         f"due-{when}:{s.id}:{s.balance_due_on}")
+            rules.send("dues", m, "dues_pending", {"amount": str(s.amount_due)},
+                       f"due-{when}:{s.id}:{s.balance_due_on}")
     # birthdays
     for m in db.scalars(select(Member).where(Member.org_id == org.id, extract("month", Member.dob) == today.month,
                                              extract("day", Member.dob) == today.day)):
-        _send_member(db, org, m, feats, "birthday", {}, f"bday:{m.id}:{today.year}")
+        rules.send("birthday", m, "birthday", {}, f"bday:{m.id}:{today.year}")
     # inactive members with a live membership
-    cutoff = datetime.combine(today - timedelta(days=INACTIVE_DAYS), datetime.min.time())
+    inactive_days = min(rules.days("inactive", [INACTIVE_DAYS]))
+    cutoff = datetime.combine(today - timedelta(days=inactive_days), datetime.min.time())
     last_visit = select(Attendance.member_id, func.max(Attendance.check_in_at).label("last")).where(
         Attendance.org_id == org.id, Attendance.member_id.is_not(None)).group_by(Attendance.member_id).subquery()
     for m, last in db.execute(select(Member, last_visit.c.last).join(last_visit, last_visit.c.member_id == Member.id)
@@ -117,7 +147,39 @@ def member_reminders(db: Session, org: Organization, today: date) -> None:
                                   MemberSubscription.org_id == org.id, MemberSubscription.status == SubscriptionStatus.active,
                                   MemberSubscription.end_date >= today)))):
         days = (today - last.date()).days
-        _send_member(db, org, m, feats, "inactive", {"days": days}, f"inactive:{m.id}:{last.date()}")
+        rules.send("inactive", m, "inactive", {"days": days}, f"inactive:{m.id}:{last.date()}")
+    win_back_and_welcome(db, org, rules, today)
+
+
+def win_back_and_welcome(db: Session, org: Organization, rules: "_Rules", today: date) -> None:
+    """Win back: N days after a member's last membership ended without a renewal (optional coupon).
+    Welcome: the day after a member joins."""
+    live = [SubscriptionStatus.active, SubscriptionStatus.frozen]
+    if rules.on("win_back"):
+        code = rules.rules["win_back"].get("coupon_code") or ""
+        coupon = db.scalar(select(Coupon).where(Coupon.org_id == org.id, Coupon.code == code,
+                                                Coupon.is_active.is_(True))) if code else None
+        if coupon and coupon.valid_to and coupon.valid_to < today:
+            coupon = None
+        offer = f". Use code {coupon.code} for {growth.coupon_label(coupon)} when you renew" if coupon else ""
+        for days in rules.days("win_back", [7, 30]):
+            ended = today - timedelta(days=days)
+            latest = select(MemberSubscription.member_id, func.max(MemberSubscription.end_date).label("end")).where(
+                MemberSubscription.org_id == org.id, MemberSubscription.status != SubscriptionStatus.cancelled
+            ).group_by(MemberSubscription.member_id).subquery()
+            for m in db.scalars(select(Member).join(latest, latest.c.member_id == Member.id).where(
+                    Member.org_id == org.id, Member.status == MemberStatus.active, latest.c.end == ended)):
+                if db.scalar(select(MemberSubscription.id).where(MemberSubscription.member_id == m.id,
+                                                                 MemberSubscription.status.in_(live),
+                                                                 MemberSubscription.end_date >= today)):
+                    continue
+                rules.send("win_back", m, "win_back", {"days": days, "offer": offer,
+                                                       "code": coupon.code if coupon else ""},
+                           f"winback:{m.id}:{ended}:{days}")
+    if rules.on("welcome"):
+        for m in db.scalars(select(Member).where(Member.org_id == org.id, Member.status == MemberStatus.active,
+                                                 Member.joined_on == today - timedelta(days=1))):
+            rules.send("welcome", m, "welcome", {}, f"welcome:{m.id}")
 
 
 def owner_summary(db: Session, org: Organization, today: date) -> None:

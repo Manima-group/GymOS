@@ -265,6 +265,8 @@ class Lead(Base, TimestampMixin):
     lost_reason: Mapped[str | None] = mapped_column(String(120))
     last_contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     contact_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # invite a friend (feature referrals): the member whose link this enquiry came from
+    referred_by_member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
 
 
 class LeadNote(Base):
@@ -294,6 +296,70 @@ class Notification(Base, TimestampMixin):
     error: Mapped[str] = mapped_column(Text, default="")
     dedupe_key: Mapped[str | None] = mapped_column(String(160))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    campaign_id: Mapped[int | None] = mapped_column(ForeignKey("message_campaigns.id", ondelete="SET NULL"), index=True)
+
+
+class MessageCampaign(Base):
+    """One bulk message sent to a group of members (feature bulk_messages)."""
+    __tablename__ = "message_campaigns"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    audience: Mapped[str] = mapped_column(String(30))
+    filters: Mapped[dict] = mapped_column(JSON, default=dict)
+    channel: Mapped[str] = mapped_column(String(20))
+    text: Mapped[str] = mapped_column(Text)
+    recipients: Mapped[int] = mapped_column(Integer, default=0)
+    coupon_id: Mapped[int | None] = mapped_column(ForeignKey("coupons.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Coupon(Base, TimestampMixin):
+    """A discount code for memberships (feature coupons)."""
+    __tablename__ = "coupons"
+    __table_args__ = (UniqueConstraint("org_id", "code", name="uq_coupon_org_code"),
+                      CheckConstraint("value > 0", name="ck_coupon_value"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    code: Mapped[str] = mapped_column(String(20))
+    description: Mapped[str] = mapped_column(String(200), default="")
+    kind: Mapped[str] = mapped_column(String(10), default="percent")  # percent | flat
+    value: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    valid_from: Mapped[date | None] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)
+    max_uses: Mapped[int | None] = mapped_column(Integer)
+    once_per_member: Mapped[bool] = mapped_column(Boolean, default=True)
+    plan_ids: Mapped[list | None] = mapped_column(JSON)  # None = every plan
+    show_in_app: Mapped[bool] = mapped_column(Boolean, default=False)  # listed as an offer in the member app
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    used_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CouponRedemption(Base):
+    __tablename__ = "coupon_redemptions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    coupon_id: Mapped[int] = mapped_column(ForeignKey("coupons.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
+    subscription_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ReferralReward(Base):
+    """A member's friend joined through their invite link; the member got free days (feature referrals)."""
+    __tablename__ = "referral_rewards"
+    __table_args__ = (UniqueConstraint("lead_id", name="uq_referral_reward_lead"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    referrer_member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
+    lead_id: Mapped[int | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
+    new_member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="SET NULL"))
+    reward_days: Mapped[int] = mapped_column(Integer, default=0)
+    subscription_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(12), default="given")  # given | pending (no live membership yet)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class OnlinePaymentLink(Base, TimestampMixin):
