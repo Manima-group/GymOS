@@ -5,7 +5,7 @@ from app.core.config import get_settings
 from app.core.cors import GymDomainCORS
 from app.core.db import engine
 from app.modules import (
-    attendance, auth, billing, branches, checkin_review, desk_tools, finance, insights, members, member_app, membership_tools, staff_tools, leads_board, onboarding, online_payments, platform,
+    attendance, auth, billing, branches, checkin_review, desk_tools, finance, insights, members, member_app, membership_tools, staff_tools, leads_board, growth, onboarding, online_payments, platform,
     platform_integrations, pos, programs, reports, setup, white_label, workouts,
 )
 
@@ -33,7 +33,7 @@ app.add_middleware(GymDomainCORS, allow_origins=[o.strip() for o in settings.cor
 
 API = "/api/v1"
 for m in (auth, onboarding, platform, platform_integrations, branches, members, billing, attendance, reports, setup,
-          online_payments, desk_tools, finance, programs, workouts, pos, checkin_review, membership_tools, insights, member_app, staff_tools, leads_board,
+          online_payments, desk_tools, finance, programs, workouts, pos, checkin_review, membership_tools, insights, member_app, staff_tools, leads_board, growth,
           white_label):
     app.include_router(m.router, prefix=API)
 app.include_router(leads_board.public, prefix=API)

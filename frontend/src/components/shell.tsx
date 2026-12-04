@@ -19,6 +19,8 @@ export type NavItem = {
   /** Permission behind the page. If the owner gave this person that permission on top of their role, they see the
    * page even outside `roles`; if the owner took it away, they don't (custom staff permissions). */
   perm?: string;
+  /** Shown only when at least one of these optional features is on (a page that groups several tools). */
+  anyFeature?: string[];
   /** Section heading the item is grouped under in the sidebar. */
   group?: string;
   /** Short plain-language hint shown under the label. */
@@ -46,7 +48,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
   const motionStyle = useThemeMotion();
   const brand = org?.white_label ? org.brand ?? null : null;
   useBrandedDocument(brand);
-  const visible = nav.filter((n) => allowed(n) && !(n.optional && n.feature && !has(n.feature)));
+  const visible = nav.filter((n) => allowed(n) && !(n.anyFeature && !n.anyFeature.some(has)) && !(n.optional && n.feature && !has(n.feature)));
   const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
   const notLive = !!setup && !setup.live;
 

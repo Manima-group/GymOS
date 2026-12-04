@@ -10,6 +10,7 @@ import { Milestones, Nudges, StreakCard, type Boost } from "./me-boost";
 import { CrowdCard, WorkoutToday } from "./me-gym";
 import { MyClasses, MyPlans } from "./me-programs";
 import { RenewCard } from "./me-renew";
+import { InviteCard, OffersCard, type InviteInfo } from "./me-invite";
 import { VisitsMeter } from "./membership-actions";
 import { OtpLogin } from "./otp-login";
 import { Badge, Button, Card, Empty, Spinner, cx, useLoad, useSubmit } from "./ui";
@@ -37,6 +38,7 @@ export function MemberHome({ gymCode }: { gymCode?: string }) {
   const { brand: publicBrand } = useGymBrand(gymCode);
   const all = useLoad<Gym[]>(() => (authed ? api("/me/gyms", { org: false }) : Promise.resolve([])), [authed]);
   const boost = useLoad<Boost[]>(() => (authed ? api("/me/boost", { org: false }).catch(() => []) : Promise.resolve([])), [authed]);
+  const invites = useLoad<InviteInfo[]>(() => (authed ? api("/me/invite", { org: false }).catch(() => []) : Promise.resolve([])), [authed]);
   const mine = all.data?.filter((g) => !gymCode || g.gym_code === gymCode);
   const gyms = mine?.length ? mine : all.data;
   const brand: MemberBrand | null = gyms?.[0]?.brand ?? null;
@@ -86,7 +88,7 @@ export function MemberHome({ gymCode }: { gymCode?: string }) {
           </FadeIn>
         )}
         {brand && brand.banners.length > 0 && <FadeIn className="mb-4"><BannerCarousel banners={brand.banners} /></FadeIn>}
-        {gyms.map((g) => <GymBlock key={g.member_id} g={g} boost={boost.data?.find((x) => x.member_id === g.member_id)} reloadBoost={boost.reload} reloadGyms={all.reload} />)}
+        {gyms.map((g) => <GymBlock key={g.member_id} g={g} boost={boost.data?.find((x) => x.member_id === g.member_id)} invite={invites.data?.find((x) => x.member_id === g.member_id)} reloadBoost={boost.reload} reloadGyms={all.reload} />)}
         <FadeIn className="space-y-4"><MyClasses /><MyPlans /></FadeIn>
         {brand && <FadeIn className="mt-4"><YourGym b={brand} /></FadeIn>}
       </>)}
@@ -104,7 +106,7 @@ function GymTitle({ name, logo, color }: { name: string; logo: string | null; co
   );
 }
 
-function GymBlock({ g, boost: bx, reloadBoost, reloadGyms }: { g: Gym; boost?: Boost; reloadBoost: () => void; reloadGyms: () => void }) {
+function GymBlock({ g, boost: bx, invite: iv, reloadBoost, reloadGyms }: { g: Gym; boost?: Boost; invite?: InviteInfo; reloadBoost: () => void; reloadGyms: () => void }) {
   const s = g.subscription;
   const visitsThisMonth = g.recent_visits.filter((v) => new Date(v).getMonth() === new Date().getMonth()).length;
   return (
@@ -150,6 +152,8 @@ function GymBlock({ g, boost: bx, reloadBoost, reloadGyms }: { g: Gym; boost?: B
       {bx && <StaggerItem><CrowdCard b={bx} /></StaggerItem>}
       {bx && <StaggerItem><Milestones b={bx} /></StaggerItem>}
       {bx && <StaggerItem><RenewCard b={bx} onChange={() => { reloadBoost(); reloadGyms(); }} /></StaggerItem>}
+      {iv?.offers.length ? <StaggerItem><OffersCard i={iv} /></StaggerItem> : null}
+      {iv?.invite && <StaggerItem><InviteCard i={iv} /></StaggerItem>}
       <StaggerItem>
       <Card title="Payments">
         {g.payments.length ? <ul className="space-y-2 text-sm">{g.payments.map((p) => (

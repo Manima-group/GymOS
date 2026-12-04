@@ -40,6 +40,10 @@ FEATURES: dict[str, tuple[str, str]] = {
     "staff_permissions": ("Custom permissions for each staff member", "core"),
     "staff_scorecard": ("Staff scorecard", "growth"),
     "activity_log": ("Gym activity log (who did what)", "core"),
+    "message_automation": ("Message automation: choose and reword automatic reminders, win-back messages", "engagement"),
+    "bulk_messages": ("Bulk WhatsApp/SMS to member groups, with a message log", "engagement"),
+    "coupons": ("Coupons and offers for memberships", "growth"),
+    "referrals": ("Invite a friend: member referral links with free-day rewards", "growth"),
     "leads_pro": ("Leads board: follow-ups, contact history, website enquiry form & conversion by source", "growth"),
 }
 
@@ -48,7 +52,8 @@ FEATURES: dict[str, tuple[str, str]] = {
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
           "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
           "membership_tools", "visit_plans", "dues_tracking", "owner_insights",
-          "member_engage", "staff_permissions", "staff_scorecard", "activity_log", "leads_pro", "white_label"]
+          "member_engage", "staff_permissions", "staff_scorecard", "activity_log", "leads_pro",
+          "message_automation", "bulk_messages", "coupons", "referrals", "white_label"]
 
 WHITE_LABEL_DESCRIPTION = (
     "Members and staff see the gym's own app, not Gym-OS: the gym's logo, colours, cover photo and welcome line on "
@@ -102,6 +107,16 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
                        "memberships sold and renewed, desk check-ins, enquiries converted, cancellations, to-dos done.",
     "activity_log": "A searchable log of who did what in the gym (members, payments, plans, staff, settings), "
                     "visible to the owner.",
+    "message_automation": "The owner picks which automatic messages go out (renewal, membership ended, balance, "
+                          "birthday, we miss you, win back with an optional coupon, welcome), on which days, and "
+                          "in their own words. Uses the gym's WhatsApp/SMS reminder channel and message credits.",
+    "bulk_messages": "Send one WhatsApp/SMS to a group (live, ending soon, ended, not visiting, balance due, "
+                     "birthdays) after seeing who is in it, or get WhatsApp links to send free from the desk phone. "
+                     "Includes a message log with delivery status.",
+    "coupons": "Discount codes (percent or rupees, dates, use limits, plans) applied when selling a membership, "
+               "and shown as offers in the member app.",
+    "referrals": "Each member gets an invite link. When a friend enquires through it and joins, the member gets free "
+                 "days on their membership. Needs the leads (CRM) feature.",
     "leads_pro": "Enquiries become a sales board: who to follow up today, a contact history for each enquiry, "
                  "an owner per enquiry, lost reasons, conversion by source, a website enquiry form at /e/GYMCODE, "
                  "and Excel import and export of enquiries. Needs the leads (CRM) feature.",

@@ -1,6 +1,6 @@
 "use client";
 import {
-  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, Smartphone, UserPlus, Users, UsersRound, AlarmClock, Sparkles, History } from "lucide-react";
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, Smartphone, UserPlus, Users, UsersRound, AlarmClock, Sparkles, History, Megaphone } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppLocationBanner } from "@/components/checkin-settings";
@@ -26,6 +26,7 @@ const NAV: NavItem[] = [
   { href: "/app/shop", label: "Shop", icon: ShoppingBag, feature: "pos", optional: true, roles: ["owner", "manager", "front_desk", "accountant"], group: "Money", needsLive: true, hint: "Sell supplements and merchandise" },
   { href: "/app/expenses", label: "Expenses & profit", icon: PiggyBank, feature: "expenses", optional: true, roles: ["owner", "manager", "accountant"], perm: "expenses.write", group: "Money", needsLive: true },
   { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], perm: "leads.read", group: "Grow", needsLive: true, hint: "People interested in joining" },
+  { href: "/app/growth", label: "Growth", icon: Megaphone, anyFeature: ["message_automation", "bulk_messages", "coupons", "referrals"], roles: ["owner", "manager"], perm: "reports.read", group: "Grow", needsLive: true, hint: "Messages, coupons and invite a friend" },
   { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"], perm: "plans.write", group: "Your gym" },
   { href: "/app/branches", label: "Branches & QR", icon: Building2, group: "Your gym" },
   { href: "/app/staff", label: "Staff", icon: UsersRound, roles: ["owner", "manager"], perm: "staff.read", group: "Your gym" },

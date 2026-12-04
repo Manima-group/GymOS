@@ -76,6 +76,6 @@ Admin: `GET /platform/tenants/{id}` → `white_label`; `PUT /platform/tenants/{i
 
 ## Upgrade note
 
-Migration `l2m3wl16` (after `k1l2lead15`) creates `brand_assets` and `gym_banners` (with RLS), adds
+Migration `m5n6wl17` (after `l3m4grow16`) creates `brand_assets` and `gym_banners` (with RLS), adds
 `organizations.custom_domain`, and makes `white_label` opt-in: it is removed from the Premium plan's defaults. Gyms that
 had already set a logo link under the old Premium white-label keep it through a per-gym switch.

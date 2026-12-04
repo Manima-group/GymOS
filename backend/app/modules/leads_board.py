@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import growth
 from app.core.audit import audit
 from app.core.codes import find_org_by_code
 from app.core.db import get_db
@@ -311,20 +312,25 @@ def _form_org(db: Session, code: str):
     if not org or not org_is_operational(org):
         raise not_found("Enquiry form")
     feats = enabled_features(db, org)
-    if "crm" not in feats or "leads_pro" not in feats:
+    # the form serves the leads board's website link and members' invite-a-friend links
+    if "crm" not in feats or not ({"leads_pro", "referrals"} & feats):
         raise not_found("Enquiry form")
     return org, feats
 
 
 @public.get("/enquiry/{code}")
-def form_info(code: str, db: Session = Depends(get_db)):
+def form_info(code: str, ref: str | None = Query(None, max_length=30), db: Session = Depends(get_db)):
     org, feats = _form_org(db, code)
+    referrer = growth.find_referrer(db, org.id, ref) if ref and "referrals" in feats else None
     branches = list(db.scalars(select(Branch).where(Branch.org_id == org.id, Branch.is_active.is_(True))
                                .order_by(Branch.id)))
     wl = "white_label" in feats
     return {"gym_name": org.name, "gym_code": org.gym_code, "white_label": wl,
             "logo_url": (org.branding or {}).get("logo_url") if wl else None,
-            "branches": [{"code": b.code, "name": b.name, "area": b.area} for b in branches]}
+            "branches": [{"code": b.code, "name": b.name, "area": b.area} for b in branches],
+            # invite links show who invited the visitor (first name only) and the gym's offer for friends
+            "invited_by": referrer.full_name.split()[0] if referrer else None,
+            "friend_offer": growth.referral_settings(org)["friend_offer"] if referrer else None}
 
 
 class WebEnquiryIn(BaseModel):
@@ -335,11 +341,13 @@ class WebEnquiryIn(BaseModel):
     source: str = Field("website", pattern="^(website|instagram|ads|referral|other)$")
     preferred_time: str = Field(default="", max_length=40)
     company: str = Field(default="", max_length=100)  # hidden honeypot: people never fill it, bots do
+    ref: str | None = Field(None, max_length=30)  # invite-a-friend link (member code)
 
 
 @public.post("/enquiry/{code}", status_code=201, dependencies=[limit_ip("web_enquiry", 10, 3600)])
 def web_enquiry(code: str, body: WebEnquiryIn, db: Session = Depends(get_db)):
-    org, _ = _form_org(db, code)
+    org, feats = _form_org(db, code)
+    referrer = growth.find_referrer(db, org.id, body.ref) if body.ref and "referrals" in feats else None
     thanks = {"ok": True, "message": f"Thanks! {org.name} will call you shortly."}
     if body.company:
         return thanks  # quietly drop bot submissions
@@ -354,13 +362,16 @@ def web_enquiry(code: str, body: WebEnquiryIn, db: Session = Depends(get_db)):
     extra = " · ".join(x for x in (body.interest.strip(), f"Best time: {body.preferred_time}"
                                    if body.preferred_time else "") if x)
     lead = db.scalar(select(Lead).where(Lead.org_id == org.id, Lead.phone == phone, Lead.status.in_(OPEN)))
+    if lead and referrer and not lead.referred_by_member_id and referrer.phone != phone:
+        lead.referred_by_member_id = referrer.id
     if lead:  # same person asking again: bump it to the top instead of a duplicate card
         lead.follow_up_on = date.today()
         db.add(LeadNote(org_id=org.id, lead_id=lead.id, kind="note", text=f"Enquired again via {body.source}"
                         + (f": {extra}" if extra else "")))
     else:
         lead = Lead(org_id=org.id, branch_id=branch.id, full_name=body.full_name.strip(), phone=phone,
-                    interest=extra[:200], source=body.source, follow_up_on=date.today())
+                    interest=extra[:200], source="referral" if referrer else body.source, follow_up_on=date.today(),
+                    referred_by_member_id=referrer.id if referrer and referrer.phone != phone else None)
         db.add(lead)
     db.commit()
     return thanks

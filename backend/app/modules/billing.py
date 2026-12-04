@@ -168,6 +168,7 @@ class SubscribeIn(BaseModel):
     waive_admission: bool = False
     balance_due_on: date | None = None
     notes: str = Field("", max_length=500)
+    coupon_code: str | None = Field(None, max_length=30)  # feature coupons: added on top of `discount`
 
 
 def sale_price(ctx: TenantContext, plan: MembershipPlan, member: Member, addon_ids: list[int],
@@ -207,6 +208,16 @@ def subscribe(member_id: int, body: SubscribeIn,
     if not plan.is_active:
         raise bad_request("Plan is inactive")
     price, admission, addons = sale_price(ctx, plan, member, body.addon_ids, body.waive_admission)
+    coupon, coupon_off = None, Decimal(0)
+    if body.coupon_code:
+        if "coupons" not in ctx.features:
+            raise bad_request("Coupons aren't switched on for your gym")
+        from app.core import growth
+        try:
+            coupon, coupon_off = growth.coupon_discount(ctx.db, ctx.org_id, body.coupon_code, plan.id, member.id,
+                                                        price - body.discount)
+        except growth.CouponError as e:
+            raise bad_request(str(e)) from e
     if body.discount > price:
         raise bad_request("Discount exceeds price")
     latest_end = ctx.db.scalar(select(func.max(MemberSubscription.end_date)).where(
@@ -216,17 +227,25 @@ def subscribe(member_id: int, body: SubscribeIn,
                                 else date.today())
     sub = MemberSubscription(org_id=ctx.org_id, branch_id=member.home_branch_id, member_id=member.id, plan_id=plan.id,
                              start_date=start, end_date=start + timedelta(days=plan.duration_days - 1),
-                             price=price, discount=body.discount, amount_paid=Decimal(0),
-                             admission_fee=admission, addons=addons, notes=body.notes,
+                             price=price, discount=body.discount + coupon_off, amount_paid=Decimal(0),
+                             admission_fee=admission, addons=addons,
+                             notes=(f"{body.notes} · " if body.notes else "") + f"Coupon {coupon.code}" if coupon
+                             else body.notes,
                              visits_allowed=plan.visit_limit if "visit_plans" in ctx.features else None,
                              balance_due_on=body.balance_due_on if "dues_tracking" in ctx.features else None)
     ctx.db.add(sub)
     ctx.db.flush()
     ctx.db.refresh(sub)
+    if coupon:
+        from app.core import growth
+        try:
+            growth.redeem(ctx.db, coupon, member.id, sub.id, coupon_off, ctx.user.id)
+        except growth.CouponError as e:
+            raise bad_request(str(e)) from e
     payment = record_payment(ctx, member, sub, body.payment) if body.payment else None
     audit(ctx.db, "subscription.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="subscription",
           entity_id=sub.id, name=member.full_name, plan=plan.name, price=str(price),
-          renewal=bool(latest_end))
+          renewal=bool(latest_end), coupon=coupon.code if coupon else None)
     if plan.all_branch_access and not member.all_branch_access:
         member.all_branch_access = True
     ctx.db.commit()

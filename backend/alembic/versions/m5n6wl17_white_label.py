@@ -1,7 +1,7 @@
 """white-label: the gym's own app (brand images, member home banners, custom domain); white_label becomes opt-in
 
-Revision ID: l2m3wl16
-Revises: k1l2lead15
+Revision ID: m5n6wl17
+Revises: l3m4grow16
 Create Date: 2026-12-05 18:00:00
 """
 from typing import Sequence, Union
@@ -9,8 +9,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "l2m3wl16"
-down_revision: Union[str, Sequence[str], None] = "k1l2lead15"
+revision: str = "m5n6wl17"
+down_revision: Union[str, Sequence[str], None] = "l3m4grow16"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
