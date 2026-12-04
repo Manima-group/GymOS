@@ -20,6 +20,7 @@ from app.models import (
     Attendance, Branch, CheckinAttempt, Member, MemberStatus, MemberSubscription, Organization, Payment, SubscriptionStatus, User,
 )
 from app.modules.members import current_subscription, sub_out
+from app.modules.membership_tools import dues_block
 
 router = APIRouter(tags=["attendance"])
 CHECKIN_USER_LIMIT = (10, 600)  # attempts per member login per 10 minutes
@@ -37,7 +38,7 @@ class QrCheckinIn(BaseModel):
 class ManualCheckinIn(BaseModel):
     member_id: int
     branch_id: int | None = None
-    force: bool = False  # manager override for expired memberships
+    force: bool = False  # manager override for expired memberships, used-up visits and overdue dues
 
 
 def membership_problem(db: Session, member: Member, branch: Branch) -> tuple[str | None, MemberSubscription | None]:
@@ -48,7 +49,19 @@ def membership_problem(db: Session, member: Member, branch: Branch) -> tuple[str
     if not sub or sub.end_date < date.today() or sub.status == SubscriptionStatus.frozen \
             or member.status == MemberStatus.inactive:
         return "membership_inactive", sub
+    if sub.visits_allowed is not None and sub.visits_used >= sub.visits_allowed:
+        return "no_visits_left", sub
     return None, sub
+
+
+def _use_visit(sub: MemberSubscription | None) -> None:
+    """Visit-based plans: an accepted (new) check-in uses one visit."""
+    if sub is not None and sub.visits_allowed is not None:
+        sub.visits_used += 1
+
+
+def _dues_text(amount, due) -> str:
+    return f"₹{amount} was due on {due:%d %b}."
 
 
 def _validate_membership(db: Session, member: Member, branch: Branch) -> MemberSubscription:
@@ -59,6 +72,9 @@ def _validate_membership(db: Session, member: Member, branch: Branch) -> MemberS
     if reason:
         if sub and sub.status == SubscriptionStatus.frozen:
             raise bad_request("Membership is frozen. Unfreeze it first.")
+        if reason == "no_visits_left":
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
+                                {"code": "no_visits_left", "message": "All visits on this plan are used. Please renew."})
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
                             {"code": "membership_expired", "message": "Membership expired. Please renew."})
     return sub
@@ -93,8 +109,9 @@ def _do_checkin(db: Session, org_id: int, branch: Branch, member: Member, method
     return a, True
 
 
-def _result(member: Member, sub: MemberSubscription | None, a: Attendance, new: bool, branch: Branch) -> dict:
-    return {"checked_in": True, "duplicate": not new, "attendance_id": a.id, "at": a.check_in_at,
+def _result(member: Member, sub: MemberSubscription | None, a: Attendance, new: bool, branch: Branch,
+            warning: str | None = None) -> dict:
+    return {"checked_in": True, "warning": warning, "duplicate": not new, "attendance_id": a.id, "at": a.check_in_at,
             "at_local": _local_time(a.check_in_at),
             "message": f"Welcome, {member.full_name.split()[0]}!" if new
             else f"You already checked in at {_local_time(a.check_in_at)}.",
@@ -150,6 +167,15 @@ def qr_checkin(body: QrCheckinIn, request: Request, user: User = Depends(get_cur
     reason, sub = membership_problem(db, member, branch)
     if reason:
         _refuse(db, request, branch=branch, user=user, member=member, reason=reason)
+    # c2. gym's dues rule: overdue balance -> warn or refuse
+    warning = None
+    dues = dues_block(org, feats, sub)
+    if dues and dues[0] == "block":
+        _refuse(db, request, branch=branch, user=user, member=member, reason="dues_overdue",
+                message=f"{_dues_text(dues[1], dues[2])} Please clear it at the front desk to check in.",
+                extra={"amount_due": str(dues[1])})
+    elif dues:
+        warning = f"{_dues_text(dues[1], dues[2])} Please clear it at the front desk."
     # d. opening hours (± 30 min)
     if not checkin.is_open(branch.opening_hours, utcnow()):
         hours = checkin.hours_text(branch.opening_hours)
@@ -166,7 +192,7 @@ def qr_checkin(body: QrCheckinIn, request: Request, user: User = Depends(get_cur
         _record(db, request, branch=branch, user_id=user.id, member=member, status_="refused", reason="duplicate",
                 attendance_id=recent.id)
         db.commit()
-        return {**_result(member, sub, recent, False, branch), "status": "accepted"}
+        return {**_result(member, sub, recent, False, branch, warning), "status": "accepted"}
     # f. distance to the branch (coordinates are used for this calculation only, never stored)
     loc = checkin.check_location(
         branch_lat=branch.latitude, branch_lng=branch.longitude, radius_m=branch.checkin_radius_m,
@@ -183,11 +209,12 @@ def qr_checkin(body: QrCheckinIn, request: Request, user: User = Depends(get_cur
     # g. accepted
     a = Attendance(org_id=org.id, branch_id=branch.id, member_id=member.id, method=method, flags=flags or None)
     db.add(a)
+    _use_visit(sub)
     db.flush()
     _record(db, request, branch=branch, user_id=user.id, member=member, status_="accepted", loc=loc, flags=flags,
             attendance_id=a.id)
     db.commit()
-    return {**_result(member, sub, a, True, branch), "status": "accepted"}
+    return {**_result(member, sub, a, True, branch, warning), "status": "accepted"}
 
 
 @router.post("/attendance/checkin")
@@ -208,12 +235,22 @@ def manual_checkin(body: ManualCheckinIn, request: Request,
         if not (body.force and has_permission(ctx.role, "subscriptions.write")):
             raise
         sub = current_subscription(ctx.db, member.id)
+    warning = None
+    dues = dues_block(ctx.org, ctx.features, sub)
+    if dues:
+        warning = f"{_dues_text(dues[1], dues[2])} Collect it before the member trains."
+        if dues[0] == "block" and not (body.force and has_permission(ctx.role, "subscriptions.write")):
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
+                                {"code": "dues_overdue", "message": f"{_dues_text(dues[1], dues[2])} "
+                                 "Collect the balance first, or a manager can let them in.",
+                                 "amount_due": str(dues[1])})
     a, new = _do_checkin(ctx.db, ctx.org_id, branch, member, "manual", recorded_by=ctx.user.id)
-    if new:  # desk check-ins show up in the Check-in review too, with the staff member who did it
+    if new:
+        _use_visit(sub)  # desk check-ins show up in the Check-in review too, with the staff member who did it
         _record(ctx.db, request, branch=branch, user_id=ctx.user.id, member=member, status_="accepted",
                 attendance_id=a.id, source="manual")
     ctx.db.commit()
-    return _result(member, sub, a, new, branch)
+    return _result(member, sub, a, new, branch, warning)
 
 
 @router.post("/attendance/{attendance_id}/checkout")

@@ -32,12 +32,16 @@ FEATURES: dict[str, tuple[str, str]] = {
     "whatsapp_click_to_chat": ("WhatsApp click-to-chat reminders", "engagement"),
     "cash_summary": ("Daily cash summary per staff", "payments"),
     "custom_themes": ("Custom themes (Plus & Premium add-on)", "premium"),
+    "membership_tools": ("Plan change, transfer, extra days, admission fee & add-ons", "core"),
+    "visit_plans": ("Visit-based plans (e.g. 20 visits in 60 days)", "core"),
+    "dues_tracking": ("Part payments with due dates, overdue list & check-in dues rule", "payments"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
-          "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes"]
+          "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
+          "membership_tools", "visit_plans", "dues_tracking"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -63,6 +67,14 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "data_export": "Download members and payments as Excel.",
     "custom_themes": "Paid add-on for Plus and Premium gyms: five premium themes with their own animations, or "
                      "three custom colors set by Manima. Applies to every staff screen and the member app.",
+    "membership_tools": "Change a member's plan with what they already paid counted, transfer a membership to "
+                        "someone else, add free days to one member or everyone (for example after a closure), a "
+                        "one-time admission fee, and add-ons such as a locker or towel service.",
+    "visit_plans": "Sell plans by number of visits (for example 20 visits in 60 days). Each QR check-in uses one "
+                   "visit and members see how many are left.",
+    "dues_tracking": "Take part payments with a due date for the balance, see an overdue list, send reminders "
+                     "before and after the due date, and choose whether QR check-in warns or stops members "
+                     "with overdue balances.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }

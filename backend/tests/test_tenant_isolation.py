@@ -78,6 +78,7 @@ def _fill(gym: Api, tag: str) -> dict:
     ids["sale"] = gym.post("/pos/sales", {"items": [{"product_id": ids["product"], "qty": 1}],
                                           "member_id": m["id"]}).json()["id"]
     ids["expense"] = gym.post("/expenses", {"category": "rent", "amount": 1000}).json()["id"]
+    ids["addon"] = gym.post("/plan-addons", {"name": "Locker", "price": 300}).json()["id"]
     with SessionLocal() as db:  # a payment link without calling Razorpay
         link = OnlinePaymentLink(org_id=gym.org_id, purpose="member", member_id=m["id"], subscription_id=ids["sub"],
                                  amount=Decimal(100), provider_link_id=f"plink_{tag}{time.time_ns()}")
@@ -131,7 +132,7 @@ def _param_value(path: str, name: str, ids: dict):
         "attendance_id": ids["attendance"], "lead_id": ids["lead"], "package_id": ids["package"],
         "class_id": ids["class"], "booking_id": ids["booking"], "template_id": ids["template"],
         "measurement_id": ids["measurement"], "product_id": ids["product"], "sale_id": ids["sale"],
-        "expense_id": ids["expense"], "link_id": ids["link"],
+        "expense_id": ids["expense"], "link_id": ids["link"], "addon_id": ids["addon"],
     }[name]
 
 
@@ -142,7 +143,8 @@ def _body(ids: dict) -> dict:
             "trainer_user_id": ids["trainer_user"], "qty": 1, "notes": "x", "status": "attended",
             "kind": "workout", "weight_kg": 70, "category": "rent", "price": 10, "sessions": 5,
             "validity_days": 30, "duration_days": 30, "area": "Somewhere", "send": False,
-            "content": {"days": [{"title": "Day", "items": []}]}, "is_active": False}
+            "content": {"days": [{"title": "Day", "items": []}]}, "is_active": False, "days": 3,
+            "to_member_id": ids["member"], "balance_due_on": "2030-01-01"}
 
 
 def _all_routes():

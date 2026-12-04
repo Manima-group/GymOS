@@ -92,8 +92,17 @@ def member_reminders(db: Session, org: Organization, today: date) -> None:
     if today.weekday() == 0:
         for s, m in db.execute(select(MemberSubscription, Member).join(Member).where(
                 MemberSubscription.org_id == org.id, MemberSubscription.status.in_(live),
-                MemberSubscription.price - MemberSubscription.discount - MemberSubscription.amount_paid > 0)):
+                MemberSubscription.amount_due > 0)):
             _send_member(db, org, m, feats, "dues_pending", {"amount": str(s.amount_due)}, f"dues:{s.id}:{today}")
+    # part payments with a due date (dues_tracking): 2 days before, and the day after it is missed
+    if "dues_tracking" in feats:
+        for s, m in db.execute(select(MemberSubscription, Member).join(Member).where(
+                MemberSubscription.org_id == org.id, MemberSubscription.status.in_(live),
+                MemberSubscription.amount_due > 0,
+                MemberSubscription.balance_due_on.in_([today + timedelta(days=2), today - timedelta(days=1)]))):
+            when = "soon" if s.balance_due_on > today else "missed"
+            _send_member(db, org, m, feats, "dues_pending", {"amount": str(s.amount_due)},
+                         f"due-{when}:{s.id}:{s.balance_due_on}")
     # birthdays
     for m in db.scalars(select(Member).where(Member.org_id == org.id, extract("month", Member.dob) == today.month,
                                              extract("day", Member.dob) == today.day)):

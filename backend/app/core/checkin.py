@@ -35,6 +35,8 @@ REFUSALS: dict[str, tuple[int, str]] = {
                              "browser settings and try again."),
     "location_inaccurate": (403, "Turn on GPS / precise location and try again."),
     "too_far": (403, "You need to be at the gym to check in."),
+    "no_visits_left": (402, "You've used all the visits on your plan. Please renew at the front desk."),
+    "dues_overdue": (402, "Your balance payment is overdue. Please clear it at the front desk to check in."),
 }
 REASONS = sorted([*REFUSALS, "duplicate"])
 FLAGS = ["near_edge", "low_accuracy", "no_branch_location", "many_refusals"]

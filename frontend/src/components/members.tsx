@@ -4,7 +4,10 @@ import { AffixInput, Badge, Button, ErrorBox, Field, Input, Modal, Select, useLo
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-export type Sub = { id: number; status: string; start_date: string; end_date: string; days_left: number; plan_name: string; amount_due: number; amount_paid: number; price: number; discount: number };
+export type Addon = { id: number; name: string; price: number | string };
+export type Sub = { id: number; plan_id: number; status: string; start_date: string; end_date: string; days_left: number; plan_name: string; amount_due: number; amount_paid: number; price: number; discount: number;
+  credit?: number; due_date?: string | null; overdue?: boolean; visits_allowed?: number | null; visits_used?: number; visits_left?: number | null;
+  admission_fee?: number; addons?: Addon[]; notes?: string; change_kind?: string | null };
 
 export function SubBadge({ s }: { s: Sub | null }) {
   if (!s) return <Badge>No plan</Badge>;
@@ -17,7 +20,7 @@ export function SubBadge({ s }: { s: Sub | null }) {
 export function AddMember({ open, onClose, onDone, leadId, preset }: { open: boolean; onClose: () => void; onDone: (id: number) => void; leadId?: number; preset?: { full_name: string; phone: string } }) {
   const { org } = useSession();
   const branches = useLoad(() => (open ? api("/branches") : Promise.resolve([])), [open]);
-  const [f, setF] = useState({ full_name: preset?.full_name ?? "", phone: preset?.phone ?? "", email: "", gender: "", dob: "", home_branch_id: "", emergency_contact: "" });
+  const [f, setF] = useState({ full_name: preset?.full_name ?? "", phone: preset?.phone ?? "", email: "", gender: "", dob: "", home_branch_id: "", emergency_contact: "", gstin: "" });
   const { busy, error, run } = useSubmit();
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const submit = (e: React.FormEvent) => {
@@ -37,6 +40,7 @@ export function AddMember({ open, onClose, onDone, leadId, preset }: { open: boo
         <Field label="Gender" optional><Select value={f.gender} onChange={set("gender")}><option value="">—</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></Select></Field>
         <Field label="Date of birth" optional hint="We send a birthday wish automatically"><Input type="date" value={f.dob} onChange={set("dob")} /></Field>
         <Field label="Emergency contact" optional><Input value={f.emergency_contact} onChange={set("emergency_contact")} /></Field>
+        <Field label="Business GSTIN" optional hint="For members who want a GST invoice in their company's name"><Input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={15} placeholder="36ABCDE1234F1Z5" /></Field>
         {org?.type === "multi" && !org.branch_id && (
           <div className="sm:col-span-2"><Field label="Home branch">
             <Select value={f.home_branch_id} onChange={set("home_branch_id")} required>

@@ -43,7 +43,7 @@ def dashboard(branch_id: int | None = None, ctx: TenantContext = Depends(require
     expiring = db.scalar(select(func.count(func.distinct(MemberSubscription.member_id))).where(
         *sub_base, MemberSubscription.end_date.between(today, today + timedelta(days=7)))) or 0
     dues = db.scalar(select(func.coalesce(func.sum(
-        MemberSubscription.price - MemberSubscription.discount - MemberSubscription.amount_paid), 0)).where(*sub_base)) or 0
+        MemberSubscription.amount_due), 0)).where(*sub_base)) or 0
     checkins = db.scalar(select(func.count()).select_from(Attendance).where(
         Attendance.org_id == ctx.org_id, b(Attendance.branch_id), Attendance.member_id.is_not(None),
         Attendance.check_in_at >= day_start)) or 0

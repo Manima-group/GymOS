@@ -64,6 +64,9 @@ class Member(Base, TimestampMixin):
     joined_on: Mapped[date] = mapped_column(Date, default=date.today)
     emergency_contact: Mapped[str | None] = mapped_column(String(120))
     notes: Mapped[str] = mapped_column(Text, default="")
+    # GST: a business member's GSTIN and state (2-digit GST state code). Another state = IGST on invoices.
+    gstin: Mapped[str | None] = mapped_column(String(15))
+    state_code: Mapped[str | None] = mapped_column(String(2))
     all_branch_access: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[MemberStatus] = mapped_column(Enum(MemberStatus, name="member_status"), default=MemberStatus.active)
 
@@ -79,6 +82,22 @@ class MembershipPlan(Base, TimestampMixin):
     all_branch_access: Mapped[bool] = mapped_column(Boolean, default=False)
     max_freeze_days: Mapped[int] = mapped_column(Integer, default=0)
     description: Mapped[str] = mapped_column(Text, default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # One-time fee on a member's first membership (feature membership_tools).
+    admission_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    # Visit-based plan: number of check-ins allowed within duration_days (feature visit_plans). NULL = unlimited.
+    visit_limit: Mapped[int | None] = mapped_column(Integer)
+    # True: price already includes GST. False: GST is added on top when the plan is sold.
+    tax_inclusive: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+
+class PlanAddon(Base, TimestampMixin):
+    """Extra sold with a membership, e.g. locker, towel service, steam room (feature membership_tools)."""
+    __tablename__ = "plan_addons"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -107,12 +126,37 @@ class MemberSubscription(Base, TimestampMixin):
     )
     frozen_from: Mapped[date | None] = mapped_column(Date)
     freeze_days_used: Mapped[int] = mapped_column(Integer, default=0)
+    # Part payments: when the remaining balance must be paid (feature dues_tracking). NULL = start date.
+    balance_due_on: Mapped[date | None] = mapped_column(Date)
+    # Visit-based plans: copied from the plan when sold; each accepted check-in uses one.
+    visits_allowed: Mapped[int | None] = mapped_column(Integer)
+    visits_used: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # What the price is made of (shown on receipts). price = plan + admission_fee + add-ons (+ GST if exclusive).
+    admission_fee: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    addons: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")  # [{"id", "name", "price"}]
+    # Plan change / transfer: money already paid on the old membership counts towards this one.
+    credit: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
+    changed_from_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
+    change_kind: Mapped[str | None] = mapped_column(String(20))  # change_plan | transfer
+    notes: Mapped[str] = mapped_column(Text, default="", server_default="")
 
     plan: Mapped[MembershipPlan] = relationship(lazy="joined")
 
-    @property
+    @hybrid_property
     def amount_due(self) -> Decimal:
-        return max(Decimal(0), self.price - self.discount - self.amount_paid)
+        return max(Decimal(0), self.price - self.discount - self.credit - self.amount_paid)
+
+    @amount_due.expression
+    def amount_due(cls):
+        return cls.price - cls.discount - cls.credit - cls.amount_paid
+
+    @property
+    def visits_left(self) -> int | None:
+        return None if self.visits_allowed is None else max(0, self.visits_allowed - self.visits_used)
+
+    @property
+    def due_date(self) -> date:
+        return self.balance_due_on or self.start_date
 
 
 class PaymentMethod(str, enum.Enum):
@@ -136,6 +180,8 @@ class Payment(Base, TimestampMixin):
     invoice_no: Mapped[str] = mapped_column(String(30))
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))  # total collected, tax inclusive
     tax_amount: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
+    # GST place of supply: False = CGST + SGST (same state), True = IGST (member in another state).
+    igst: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     method: Mapped[PaymentMethod] = mapped_column(Enum(PaymentMethod, name="payment_method"))
     reference: Mapped[str | None] = mapped_column(String(120))
     notes: Mapped[str] = mapped_column(Text, default="")

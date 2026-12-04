@@ -20,10 +20,12 @@ export default function Attendance() {
   const [ok, setOk] = useState<string | null>(null);
   const { error, run } = useSubmit();
 
+  const [lastId, setLastId] = useState<number | null>(null);
   const checkin = (id: number, force = false) => run(async () => {
+    setLastId(id);
     const r = await api("/attendance/checkin", { body: { member_id: id, force } });
-    toast.success(`${r.member.name} is in`);
-    setOk(`${r.member.name} checked in${r.duplicate ? " (already in)" : ""}${r.subscription ? ` • ${r.subscription.days_left} days left` : ""}`);
+    if (r.warning) toast.error(`${r.member.name} is in, but has dues`, r.warning); else toast.success(`${r.member.name} is in`);
+    setOk(`${r.member.name} checked in${r.duplicate ? " (already in)" : ""}${r.subscription ? ` • ${r.subscription.visits_allowed ? `${r.subscription.visits_left} visits` : `${r.subscription.days_left} days`} left` : ""}`);
     setQ(""); list.reload();
   });
   const canForce = org && ["owner", "manager", "front_desk"].includes(org.role);
@@ -60,6 +62,9 @@ export default function Attendance() {
           <div className="mt-3"><ErrorBox error={error} /></div>
           {!!error && canForce && (error as { code?: string }).code === "membership_expired" && (
             <p className="mt-2 text-xs text-slate-500">Membership expired. Renew it from the member&apos;s page before letting them in.</p>
+          )}
+          {!!error && ["dues_overdue", "no_visits_left"].includes((error as { code?: string }).code ?? "") && lastId && ["owner", "manager"].includes(org?.role ?? "") && (
+            <Button size="sm" variant="secondary" className="mt-2" onClick={() => checkin(lastId, true)}>Let them in anyway</Button>
           )}
         </Card>
         <Card title={`Visits (${list.data?.length ?? 0})`} className="lg:col-span-2"

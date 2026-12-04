@@ -4,6 +4,7 @@ import { CalendarCheck, LogOut, QrCode, Receipt } from "lucide-react";
 import { Logo } from "@/components/brand";
 import { FadeIn, ProgressRing, Stagger, StaggerItem } from "@/components/motion";
 import { MyClasses, MyPlans } from "@/components/me-programs";
+import { VisitsMeter } from "@/components/membership-actions";
 import { OtpLogin } from "@/components/otp-login";
 import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/components/ui";
 import { toast } from "@/components/toast";
@@ -13,7 +14,8 @@ import { api, auth, fmtDate, inr } from "@/lib/api";
 type Gym = { member_id: number; member_code: string; member_display_id?: string; gym_code?: string; gym: string; home_branch: { name: string; area: string; code: string };
   pay_online?: boolean;
   theme?: GymTheme | null;
-  subscription: { id: number; plan_name: string; end_date: string; days_left: number; amount_due: number; status: string } | null;
+  subscription: { id: number; plan_name: string; end_date: string; days_left: number; amount_due: number; status: string;
+    visits_allowed?: number | null; visits_used?: number; visits_left?: number | null; due_date?: string | null; overdue?: boolean } | null;
   payments: { invoice_no: string; amount: number; paid_at: string }[]; recent_visits: string[] };
 
 export default function MemberHome() {
@@ -56,9 +58,11 @@ export default function MemberHome() {
                 {s ? <Badge tone={s.days_left < 0 ? "red" : s.days_left <= 7 ? "amber" : "green"}>{s.status === "frozen" ? "Frozen" : s.days_left < 0 ? "Expired" : `${s.days_left} days left`}</Badge> : <Badge>No plan</Badge>}
               </div>
               {s && <div className="mt-3 text-sm opacity-90">{s.plan_name} • valid till {fmtDate(s.end_date)}</div>}
+              {s && !!s.visits_allowed && <div className="mt-4"><VisitsMeter s={s} dark /></div>}
               {s && s.amount_due > 0 && (
                 <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-white/10 p-3">
-                  <span className="text-sm text-amber-200">Pending: <b className="text-white">{inr(s.amount_due)}</b></span>
+                  <span className="text-sm text-amber-200">Pending: <b className="text-white">{inr(s.amount_due)}</b>
+                    {s.due_date && <span className={s.overdue ? "block text-xs font-semibold text-red-300" : "block text-xs text-white/70"}>{s.overdue ? "Was due" : "Due by"} {fmtDate(s.due_date)}</span>}</span>
                   {g.pay_online && <PayNow subId={s.id} />}
                 </div>
               )}

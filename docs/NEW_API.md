@@ -109,3 +109,20 @@ New feature keys (all off in every plan): `online_payments`, `member_import`, `u
 | POST | /me/checkin | branch_code, latitude, longitude, accuracy, token? | member; refusals carry `detail.code` |
 | GET | /checkins/review | date_from, date_to, branch_id, status, reason | owner, manager (branch-scoped) |
 | GET | /exports/checkin-review.xlsx | same | needs `data_export` |
+
+## Billing basics (Dec 2026, alembic g3h4bill11)
+
+Opt-in features: `membership_tools`, `visit_plans`, `dues_tracking` (off in every plan; Manima enables per gym).
+
+| Method | Path | What |
+|---|---|---|
+| GET/POST/PATCH | `/plan-addons`, `/plan-addons/{id}` | Add-ons catalogue (locker, towel...) |
+| POST | `/subscriptions/{id}/change-plan` | New plan, same start date, everything paid counts as credit |
+| POST | `/subscriptions/{id}/transfer` | Remaining days (and visits) go to another member, optional fee |
+| POST | `/subscriptions/{id}/extend` | Free days for one member |
+| POST | `/subscriptions/extend-all` | Free days for every running membership (owner/manager) |
+| PUT | `/subscriptions/{id}/due-date` | When the balance is due |
+| GET | `/dues?kind=overdue\|upcoming\|all` | Balances to collect |
+| GET/PUT | `/settings/billing` | GST state, dues rule (off/warn/block) and grace days |
+
+Also: plans take `admission_fee`, `visit_limit`, `tax_inclusive`; selling takes `addon_ids`, `waive_admission`, `balance_due_on`; payments take `next_due_on`; members take `gstin`/`state_code`; payments return `cgst`/`sgst`/`igst`. Receipts become GST tax invoices (CGST+SGST or IGST, SAC 999723). QR check-in refuses `no_visits_left` and, under the block rule, `dues_overdue`.

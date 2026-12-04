@@ -1,7 +1,6 @@
 "use client";
 import {
-  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound,
-} from "lucide-react";
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound, AlarmClock } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppLocationBanner } from "@/components/checkin-settings";
@@ -22,6 +21,7 @@ const NAV: NavItem[] = [
   { href: "/app/workouts", label: "Workout & diet", icon: Apple, feature: "workouts", optional: true, roles: ["owner", "manager", "trainer"], group: "Daily work", needsLive: true, hint: "Plans for members" },
   { href: "/app/reports", label: "Renewals due", icon: BarChart3, roles: ["owner", "manager", "front_desk"], group: "Daily work", needsLive: true, hint: "Memberships ending soon" },
   { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
+  { href: "/app/dues", label: "Dues", icon: AlarmClock, feature: "dues_tracking", optional: true, roles: ["owner", "manager", "front_desk", "accountant"], group: "Money", needsLive: true, hint: "Balances to collect and overdue members" },
   { href: "/app/shop", label: "Shop", icon: ShoppingBag, feature: "pos", optional: true, roles: ["owner", "manager", "front_desk", "accountant"], group: "Money", needsLive: true, hint: "Sell supplements and merchandise" },
   { href: "/app/expenses", label: "Expenses & profit", icon: PiggyBank, feature: "expenses", optional: true, roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
   { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], group: "Grow", needsLive: true, hint: "People interested in joining" },

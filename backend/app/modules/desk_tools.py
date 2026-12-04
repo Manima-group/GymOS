@@ -395,8 +395,7 @@ def whatsapp_reminders(kind: str = Query("expiring", pattern="^(expiring|expired
                 add(m, {"end_date": f"{s.end_date:%d %b}"}, {"end_date": s.end_date})
     elif kind == "dues":
         for s, m in db.execute(base.where(MemberSubscription.status.in_(LIVE),
-                                          MemberSubscription.price - MemberSubscription.discount
-                                          - MemberSubscription.amount_paid > 0)):
+                                          MemberSubscription.amount_due > 0)):
             add(m, {"amount": str(s.amount_due)}, {"amount_due": s.amount_due})
     elif kind == "birthday":
         for m in db.scalars(select(Member).where(Member.org_id == ctx.org_id, scope(Member.home_branch_id),

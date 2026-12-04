@@ -131,5 +131,8 @@ export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
   { key: "workouts", name: "Workout & diet plans", what: "Ready-made and custom plans you give to members, plus body measurements and progress." },
   { key: "pos", name: "Shop", what: "Sell supplements, drinks and merchandise at the desk, with stock counts and daily sales." },
   { key: "custom_themes", name: "Premium themes", what: "Five premium looks with their own animations, or your brand colors. Plus and Premium plans." },
+  { key: "membership_tools", name: "Membership tools", what: "Change a member's plan with what they paid counted, transfer a membership, gift extra days, admission fee and add-ons like a locker." },
+  { key: "visit_plans", name: "Visit-based plans", what: "Sell plans by visits, e.g. 20 visits in 60 days. Each QR check-in uses one visit." },
+  { key: "dues_tracking", name: "Dues & due dates", what: "Part payments with a due date, an overdue list, automatic reminders, and a check-in rule for overdue members." },
   { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
 ];
