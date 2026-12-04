@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Phone, Plus } from "lucide-react";
 import { Locked, PageHeader } from "@/components/shell";
 import { AddMember } from "@/components/members";
+import { LeadsBoard } from "@/components/leads-board";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, statusTone, useLoad, useSubmit } from "@/components/ui";
 import { api, fmtDate } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -20,6 +21,7 @@ export default function Leads() {
   const [f, setF] = useState({ full_name: "", phone: "", interest: "", source: "walk_in" });
   const { busy, error, run } = useSubmit();
   if (!has("crm")) return <Locked feature="crm" />;
+  if (has("leads_pro")) return <LeadsBoard />;
 
   const move = (l: L, status: string) => api(`/leads/${l.id}`, { method: "PATCH", body: { status } }).then(list.reload);
 

@@ -122,3 +122,12 @@ def test_front_desk_cannot_export(gym, client):
     desk.org_id = gym.org_id
     assert desk.get("/leads/board").status_code == 200
     assert desk.get("/exports/leads.xlsx").status_code == 403
+
+
+def test_joining_counts_as_converted_on_scorecard(gym, admin):
+    _enable(admin, gym, "staff_scorecard")
+    lead = gym.post("/leads", {"full_name": "Asha K", "phone": "9811111111"}).json()
+    gym.post(f"/leads/{lead['id']}/notes", {"kind": "call"})
+    assert gym.post("/members", {"full_name": "Asha K", "phone": "9811111111", "lead_id": lead["id"]}).status_code == 201
+    me = gym.get("/staff/scorecard").json()["staff"][0]
+    assert me["leads_converted"] == 1 and me["leads_contacted"] == 1 and me["members_added"] == 1

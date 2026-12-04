@@ -19,6 +19,11 @@ export type StaffOrg = {
   staff_id?: string | null;
   /** Theme to use (the default look unless the gym has the paid custom-themes add-on). */
   theme?: GymTheme | null;
+  /** What this login may do (role defaults adjusted per person when the gym uses custom staff permissions). */
+  permissions?: string[];
+  /** Per-person changes the owner made on top of the role (feature staff_permissions). */
+  extra_permissions?: string[];
+  removed_permissions?: string[];
 };
 export type Me = {
   id: number; full_name: string; email: string | null; phone: string | null; is_platform_admin: boolean;
@@ -27,7 +32,7 @@ export type Me = {
   two_factor_enabled?: boolean;
 };
 
-type Ctx = { me: Me | null; org: StaffOrg | null; has: (f: string) => boolean; switchOrg: (id: number) => void; logout: () => void; reload: () => Promise<void> };
+type Ctx = { me: Me | null; org: StaffOrg | null; has: (f: string) => boolean; can: (perm: string) => boolean; switchOrg: (id: number) => void; logout: () => void; reload: () => Promise<void> };
 const SessionCtx = createContext<Ctx | null>(null);
 
 export function SessionProvider({ children, require: need }: { children: ReactNode; require: "staff" | "admin" | "any" }) {
@@ -66,6 +71,8 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
   const value: Ctx = {
     me, org, reload,
     has: (f) => !!org?.features.includes(f),
+    // UI hint only: the API checks every call again
+    can: (p) => !org || org.role === "owner" || !org.permissions || org.permissions.includes(p),
     switchOrg: (id) => { auth.setOrg(id); },
     logout: () => { auth.clear(); router.replace("/login"); },
   };

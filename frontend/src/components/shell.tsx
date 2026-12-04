@@ -15,6 +15,9 @@ import { PAGE_ENTER, PAGE_SHOW, useThemeMotion } from "@/lib/theme";
 export type NavItem = {
   href: string; label: string; icon: ComponentType<{ className?: string }>;
   feature?: string; roles?: string[];
+  /** Permission behind the page. If the owner gave this person that permission on top of their role, they see the
+   * page even outside `roles`; if the owner took it away, they don't (custom staff permissions). */
+  perm?: string;
   /** Section heading the item is grouped under in the sidebar. */
   group?: string;
   /** Short plain-language hint shown under the label. */
@@ -30,10 +33,17 @@ export type SetupProgress = { done: number; total: number; live: boolean } | nul
 export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; title: string; children: ReactNode; extra?: ReactNode; setup?: SetupProgress }) {
   const path = usePathname();
   const { me, org, has, logout } = useSession();
+  const allowed = (n: NavItem) => {
+    if (!org) return !n.roles;
+    if (org.role === "owner") return !n.roles || n.roles.includes("owner");
+    if (n.perm && org.removed_permissions?.includes(n.perm)) return false;
+    if (n.perm && org.extra_permissions?.includes(n.perm)) return true;
+    return !n.roles || n.roles.includes(org.role);
+  };
   const [open, setOpen] = useState(false);
   const [idOpen, setIdOpen] = useState(false);
   const motionStyle = useThemeMotion();
-  const visible = nav.filter((n) => (!n.roles || (org && n.roles.includes(org.role))) && !(n.optional && n.feature && !has(n.feature)));
+  const visible = nav.filter((n) => allowed(n) && !(n.optional && n.feature && !has(n.feature)));
   const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
   const notLive = !!setup && !setup.live;
 
