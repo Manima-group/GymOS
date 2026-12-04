@@ -18,4 +18,4 @@ sentry-sdk[fastapi]>=3.0.2
 # security floors for packages pulled in indirectly (known vulnerabilities below these versions)
 starlette>=0.47.2
 h11>=0.16
-pillow>=11.3
+pillow>=13.0.0
