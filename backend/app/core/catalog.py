@@ -35,13 +35,14 @@ FEATURES: dict[str, tuple[str, str]] = {
     "membership_tools": ("Plan change, transfer, extra days, admission fee & add-ons", "core"),
     "visit_plans": ("Visit-based plans (e.g. 20 visits in 60 days)", "core"),
     "dues_tracking": ("Part payments with due dates, overdue list & check-in dues rule", "payments"),
+    "owner_insights": ("Today's to-do, drop-off alerts, money forecast & weekly report", "growth"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
           "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
-          "membership_tools", "visit_plans", "dues_tracking"]
+          "membership_tools", "visit_plans", "dues_tracking", "owner_insights"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -75,6 +76,9 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "dues_tracking": "Take part payments with a due date for the balance, see an overdue list, send reminders "
                      "before and after the due date, and choose whether QR check-in warns or stops members "
                      "with overdue balances.",
+    "owner_insights": "Home shows who to call today (renewals, win-backs, dues, members going quiet, enquiries, "
+                      "birthdays) with a ready WhatsApp message; drop-off alerts; the money expected in the next "
+                      "30 days; and a Monday report of last week sent to the owner.",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }

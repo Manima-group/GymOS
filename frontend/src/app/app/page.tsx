@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { CountUp, Stagger, StaggerItem } from "@/components/motion";
+import { TodayPanel } from "@/components/insights";
 import { PageHeader } from "@/components/shell";
 import { Card, ErrorBox, Select, Skeleton, Stat, cx, useLoad } from "@/components/ui";
 import { api, fmtDate, inr } from "@/lib/api";
@@ -61,6 +62,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div>
       ) : x && (
         <div className="space-y-6">
+          {has("owner_insights") && ["owner", "manager"].includes(org?.role ?? "") && <TodayPanel />}
           <Stagger className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StaggerItem><Stat label="Active members" tone="green" href="/app/members" value={<CountUp value={x.members_active} />} hint={`${x.members_total} total • ${x.new_members_this_month} joined this month`} icon={<UserCheck className="h-4 w-4" />} /></StaggerItem>
             <StaggerItem><Stat label="Came in today" tone="blue" href="/app/attendance" value={<CountUp value={x.checkins_today} />} icon={<CalendarCheck className="h-4 w-4" />} /></StaggerItem>

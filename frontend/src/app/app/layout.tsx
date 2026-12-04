@@ -1,6 +1,6 @@
 "use client";
 import {
-  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound, AlarmClock } from "lucide-react";
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound, AlarmClock, Sparkles } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppLocationBanner } from "@/components/checkin-settings";
@@ -13,6 +13,7 @@ import { applyTheme } from "@/lib/theme";
 const NAV: NavItem[] = [
   { href: "/app/setup", label: "Setup guide", icon: Rocket, roles: ["owner"], group: "Get started" },
   { href: "/app", label: "Home", icon: LayoutDashboard, roles: ["owner", "manager", "accountant"], group: "Daily work", needsLive: true },
+  { href: "/app/insights", label: "Insights", icon: Sparkles, feature: "owner_insights", optional: true, roles: ["owner", "manager"], group: "Daily work", needsLive: true, hint: "Who to contact today and money ahead" },
   { href: "/app/attendance", label: "Check-ins", icon: CalendarCheck, feature: "attendance_qr", group: "Daily work", needsLive: true, hint: "Who came to the gym today" },
   { href: "/app/checkin-review", label: "Check-in review", icon: ShieldAlert, feature: "attendance_qr", roles: ["owner", "manager"], group: "Daily work", needsLive: true, hint: "Refused and suspicious check-ins" },
   { href: "/app/members", label: "Members", icon: Users, feature: "members", group: "Daily work", needsLive: true, hint: "Add, renew and find members" },

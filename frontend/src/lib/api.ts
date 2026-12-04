@@ -145,5 +145,6 @@ export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
   { key: "membership_tools", name: "Membership tools", what: "Change a member's plan with what they paid counted, transfer a membership, gift extra days, admission fee and add-ons like a locker." },
   { key: "visit_plans", name: "Visit-based plans", what: "Sell plans by visits, e.g. 20 visits in 60 days. Each QR check-in uses one visit." },
   { key: "dues_tracking", name: "Dues & due dates", what: "Part payments with a due date, an overdue list, automatic reminders, and a check-in rule for overdue members." },
+  { key: "owner_insights", name: "Owner insights", what: "A daily list of who to contact, members going quiet, the money coming in over the next weeks, and a Monday report on WhatsApp or email." },
   { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
 ];

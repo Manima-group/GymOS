@@ -190,6 +190,33 @@ def weekly_checkin_digest(db: Session, org: Organization, now: datetime) -> bool
     return sent
 
 
+def weekly_owner_report(db: Session, org: Organization, now: datetime) -> bool:
+    """Mondays from 9:00 AM IST (feature owner_insights): last week in numbers to every owner, by email, and
+    by WhatsApp when the gym has WhatsApp reminders. One send per owner, channel and week (dedupe key)."""
+    from app.core import insights
+    local = now.astimezone(checkin.tz())
+    if local.weekday() != 0 or local.hour < 9:
+        return False
+    feats = enabled_features(db, org)
+    if "owner_insights" not in feats:
+        return False
+    start = insights.last_week_start(local.date())
+    r = insights.week_report(db, org.id, start)
+    payload = {"gym": org.name, "summary": insights.report_text(r),
+               "url": f"{get_settings().public_base_url}/app/insights"}
+    sent = False
+    for ou in db.scalars(select(OrgUser).where(OrgUser.org_id == org.id, OrgUser.role == StaffRole.owner,
+                                              OrgUser.is_active.is_(True))):
+        targets = [("email", ou.user.email)]
+        if "reminders_whatsapp" in feats:
+            targets.append(("whatsapp", ou.user.phone))
+        for ch, to in targets:
+            if to:
+                sent |= queue(db, org_id=org.id, channel=ch, recipient=to, template="owner_weekly_report",
+                              payload=payload, dedupe_key=f"weekly_report:{org.id}:{start}:{ou.user_id}:{ch}")
+    return sent
+
+
 def saas_lifecycle(db: Session, org: Organization, today: date) -> None:
     """Manima's recurring revenue engine: trial end, renewal reminders, grace period, suspension."""
     grace = get_settings().grace_days
@@ -234,6 +261,7 @@ def run_all(db: Session, today: date | None = None, send_summary: bool | None = 
             if send_summary:
                 owner_summary(db, org, today)
             weekly_checkin_digest(db, org, now)
+            weekly_owner_report(db, org, now)
     db.commit()
     sent = dispatch_queued(db)
     ratelimit.cleanup()
