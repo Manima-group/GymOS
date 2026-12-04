@@ -97,6 +97,8 @@ h1, h2, h3, .font-display {
 @keyframes gym-breathe { 50% { box-shadow: var(--side-active-ring), 0 0 0 3px rgb(255 255 255 / 0.04), 0 0 22px -2px var(--side-glow); } }
 @keyframes gym-grow { from { transform: scaleY(0); } }
 @keyframes gym-drift { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { [class*="animate-[pop"] { animation: none !important; } }
 
 /* Soft dotted backdrop used on auth pages and the setup wizard. */
 .bg-grid {

@@ -6,7 +6,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core import checkin, ratelimit, themes
+from app.core import checkin, engage, ratelimit, themes
+from app.core.insights import local_today
 from app.core.codes import member_display_id
 from app.core.db import get_db, utcnow
 from app.core.deps import TenantContext, get_current_user, require
@@ -207,14 +208,16 @@ def qr_checkin(body: QrCheckinIn, request: Request, user: User = Depends(get_cur
     if refusals >= checkin.MANY_REFUSALS:
         flags.append("many_refusals")
     # g. accepted
+    before = engage.stats(db, member, local_today()) if "member_engage" in feats else None
     a = Attendance(org_id=org.id, branch_id=branch.id, member_id=member.id, method=method, flags=flags or None)
     db.add(a)
     _use_visit(sub)
     db.flush()
     _record(db, request, branch=branch, user_id=user.id, member=member, status_="accepted", loc=loc, flags=flags,
             attendance_id=a.id)
+    celebrate = engage.celebration(before, engage.stats(db, member, local_today())) if before else None
     db.commit()
-    return {**_result(member, sub, a, True, branch, warning), "status": "accepted"}
+    return {**_result(member, sub, a, True, branch, warning), "status": "accepted", "celebrate": celebrate}
 
 
 @router.post("/attendance/checkin")

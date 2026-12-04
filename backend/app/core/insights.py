@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.core import checkin
 from app.models import (
-    Attendance, AuditLog, Lead, Member, MemberSubscription, Payment, SubscriptionStatus, TodoDone, User,
+    Attendance, AuditLog, Lead, Member, MembershipPlan, MemberSubscription, Payment, RenewalRequest,
+    SubscriptionStatus, TodoDone, User,
 )
 
 LIVE = (SubscriptionStatus.active, SubscriptionStatus.frozen)
@@ -277,6 +278,17 @@ def todo(db: Session, org, today: date, features: set[str], branch_id: int | Non
                 f"{lead.interest or 'Enquiry'} · follow-up {'today' if lead.follow_up_on == today else 'was ' + f'{lead.follow_up_on:%d %b}'}",
                 f"Hi {_first(lead.full_name)}, thanks for your interest in {gym}! Would you like to come for a free "
                 f"trial session this week?", name=lead.full_name, phone=lead.phone, href="/app/leads")
+    # 5b. members who asked to renew from the member app
+    if "member_engage" in features:
+        rows = db.execute(select(RenewalRequest, Member, MembershipPlan)
+                          .join(Member, Member.id == RenewalRequest.member_id)
+                          .join(MembershipPlan, MembershipPlan.id == RenewalRequest.plan_id)
+                          .where(RenewalRequest.org_id == org_id, RenewalRequest.status == "open",
+                                 _in_scope(Member.home_branch_id, branch_id)))
+        for r, m, p in rows:
+            add("request", r.id, m, 1, "Wants to renew", f"Asked in the app for {p.name}",
+                f"Hi {_first(m.full_name)}, thanks for renewing with {gym}! Your {p.name} plan is ready. "
+                f"Pay at the desk on your next visit or by UPI.", value=p.price)
     # 6. birthdays
     for m in db.scalars(select(Member).where(
             Member.org_id == org_id, func.extract("month", Member.dob) == today.month,

@@ -36,13 +36,15 @@ FEATURES: dict[str, tuple[str, str]] = {
     "visit_plans": ("Visit-based plans (e.g. 20 visits in 60 days)", "core"),
     "dues_tracking": ("Part payments with due dates, overdue list & check-in dues rule", "payments"),
     "owner_insights": ("Today's to-do, drop-off alerts, money forecast & weekly report", "growth"),
+    "member_engage": ("Member app: streaks, milestones, gym crowd level, nudges, today's workout & renew in app", "engagement"),
 }
 
 # Features that exist but are OFF in every plan by default; Manima enables them per gym
 # (Admin → gym → Features), or adds them to a plan later.
 OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat", "cash_summary", "expenses",
           "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
-          "membership_tools", "visit_plans", "dues_tracking", "owner_insights"]
+          "membership_tools", "visit_plans", "dues_tracking", "owner_insights",
+          "member_engage"]
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -79,6 +81,10 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "owner_insights": "Home shows who to call today (renewals, win-backs, dues, members going quiet, enquiries, "
                       "birthdays) with a ready WhatsApp message; drop-off alerts; the money expected in the next "
                       "30 days; and a Monday report of last week sent to the owner.",
+    "member_engage": "The member app shows a weekly workout streak with a goal the member picks, milestone "
+                     "badges, how busy the gym is right now and the quietest time later today, reminders "
+                     "that matter to them, today's workout from their plan, and a Renew button (pays online "
+                     "when Razorpay is connected, otherwise asks the desk).",
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }

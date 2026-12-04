@@ -68,6 +68,7 @@ class Member(Base, TimestampMixin):
     gstin: Mapped[str | None] = mapped_column(String(15))
     state_code: Mapped[str | None] = mapped_column(String(2))
     all_branch_access: Mapped[bool] = mapped_column(Boolean, default=False)
+    weekly_goal: Mapped[int] = mapped_column(Integer, default=3, server_default="3")  # member app streak goal
     status: Mapped[MemberStatus] = mapped_column(Enum(MemberStatus, name="member_status"), default=MemberStatus.active)
 
 
@@ -288,6 +289,7 @@ class OnlinePaymentLink(Base, TimestampMixin):
     member_id: Mapped[int | None] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"))
     subscription_id: Mapped[int | None] = mapped_column(ForeignKey("member_subscriptions.id", ondelete="SET NULL"))
     periods: Mapped[int] = mapped_column(Integer, default=1)  # saas: months/years being paid for
+    plan_id: Mapped[int | None] = mapped_column(ForeignKey("membership_plans.id", ondelete="SET NULL"))  # renewal
     amount: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     provider: Mapped[str] = mapped_column(String(20), default="razorpay")
     provider_link_id: Mapped[str] = mapped_column(String(60), unique=True, index=True)
@@ -297,6 +299,18 @@ class OnlinePaymentLink(Base, TimestampMixin):
     payment_id: Mapped[int | None] = mapped_column(ForeignKey("payments.id", ondelete="SET NULL"))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RenewalRequest(Base, TimestampMixin):
+    """A member asked in the app to renew (gym without online payments): the desk follows up."""
+    __tablename__ = "renewal_requests"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("members.id", ondelete="CASCADE"), index=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("membership_plans.id", ondelete="CASCADE"))
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | done | cancelled
+    closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Expense(Base, TimestampMixin):

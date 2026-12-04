@@ -217,6 +217,33 @@ def weekly_owner_report(db: Session, org: Organization, now: datetime) -> bool:
     return sent
 
 
+def streak_nudges(db: Session, org: Organization, now: datetime) -> int:
+    """Saturdays from 9 AM (feature member_engage): members one or two workouts short of keeping their weekly
+    streak get a friendly reminder. Once per member per week."""
+    from app.core import engage
+    local = now.astimezone(checkin.tz())
+    if local.weekday() != 5 or local.hour < 9:
+        return 0
+    feats = enabled_features(db, org)
+    if "member_engage" not in feats:
+        return 0
+    today, week = local.date(), engage.week_start(local.date())
+    live = select(MemberSubscription.member_id).where(
+        MemberSubscription.org_id == org.id, MemberSubscription.status == SubscriptionStatus.active,
+        MemberSubscription.start_date <= today, MemberSubscription.end_date >= today)
+    count = 0
+    for m in db.scalars(select(Member).where(Member.org_id == org.id, Member.id.in_(live))):
+        s = engage.stats(db, m, today)
+        need = s.goal - s.this_week
+        if s.streak < 2 or need < 1 or need > s.weeks_left_days:
+            continue
+        text = (f"{need} more workout{'s' if need > 1 else ''} this weekend keeps your {s.streak}-week streak "
+                f"going. See you at the gym! 🔥")
+        _send_member(db, org, m, feats, "streak_nudge", {"text": text}, f"streak:{m.id}:{week}")
+        count += 1
+    return count
+
+
 def saas_lifecycle(db: Session, org: Organization, today: date) -> None:
     """Manima's recurring revenue engine: trial end, renewal reminders, grace period, suspension."""
     grace = get_settings().grace_days
@@ -262,6 +289,7 @@ def run_all(db: Session, today: date | None = None, send_summary: bool | None = 
                 owner_summary(db, org, today)
             weekly_checkin_digest(db, org, now)
             weekly_owner_report(db, org, now)
+            streak_nudges(db, org, now)
     db.commit()
     sent = dispatch_queued(db)
     ratelimit.cleanup()

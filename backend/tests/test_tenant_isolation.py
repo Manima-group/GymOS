@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.db import Base, SessionLocal
 from app.core.security import create_refresh_token
 from app.main import app
-from app.models import OnlinePaymentLink, Organization
+from app.models import OnlinePaymentLink, Organization, RenewalRequest
 
 PREFIX = API
 SKIP_PREFIXES = ("/platform", "/public", "/auth", "/webhooks", "/me")
@@ -83,8 +83,10 @@ def _fill(gym: Api, tag: str) -> dict:
         link = OnlinePaymentLink(org_id=gym.org_id, purpose="member", member_id=m["id"], subscription_id=ids["sub"],
                                  amount=Decimal(100), provider_link_id=f"plink_{tag}{time.time_ns()}")
         db.add(link)
+        req = RenewalRequest(org_id=gym.org_id, member_id=m["id"], plan_id=plan["id"])
+        db.add(req)
         db.commit()
-        ids["link"] = link.id
+        ids["link"], ids["request"] = link.id, req.id
     for k, v in ids.items():
         assert v, (k, v)
     return ids
@@ -133,6 +135,7 @@ def _param_value(path: str, name: str, ids: dict):
         "class_id": ids["class"], "booking_id": ids["booking"], "template_id": ids["template"],
         "measurement_id": ids["measurement"], "product_id": ids["product"], "sale_id": ids["sale"],
         "expense_id": ids["expense"], "link_id": ids["link"], "addon_id": ids["addon"],
+        "request_id": ids["request"],
     }[name]
 
 
@@ -164,6 +167,7 @@ def _gym_routes():
 BODY_OVERRIDES = {  # routes whose fields clash with the shared test body
     "/leads/": {"status": "contacted"},
     "/pos/products/": {"category": "other", "reason": "purchase"},
+    "/renewal-requests/": {"status": "done"},
 }
 
 
