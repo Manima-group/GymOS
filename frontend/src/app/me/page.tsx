@@ -7,6 +7,7 @@ import { Milestones, Nudges, StreakCard, type Boost } from "@/components/me-boos
 import { CrowdCard, WorkoutToday } from "@/components/me-gym";
 import { MyClasses, MyPlans } from "@/components/me-programs";
 import { RenewCard } from "@/components/me-renew";
+import { InviteCard, OffersCard, type InviteInfo } from "@/components/me-invite";
 import { VisitsMeter } from "@/components/membership-actions";
 import { OtpLogin } from "@/components/otp-login";
 import { Badge, Button, Card, Empty, Spinner, useLoad, useSubmit } from "@/components/ui";
@@ -26,6 +27,7 @@ export default function MemberHome() {
   useEffect(() => setAuthed(!!auth.token), []);
   const gyms = useLoad<Gym[]>(() => (authed ? api("/me/gyms", { org: false }) : Promise.resolve([])), [authed]);
   const boost = useLoad<Boost[]>(() => (authed ? api("/me/boost", { org: false }).catch(() => []) : Promise.resolve([])), [authed]);
+  const invites = useLoad<InviteInfo[]>(() => (authed ? api("/me/invite", { org: false }).catch(() => []) : Promise.resolve([])), [authed]);
 
   useEffect(() => { applyTheme(gyms.data?.[0]?.theme); }, [gyms.data]);
   if (authed === null) return <Spinner />;
@@ -47,6 +49,7 @@ export default function MemberHome() {
       ) : (<>{gyms.data.map((g) => {
         const s = g.subscription;
         const bx = boost.data?.find((x) => x.member_id === g.member_id);
+        const iv = invites.data?.find((x) => x.member_id === g.member_id);
         const visitsThisMonth = g.recent_visits.filter((v) => new Date(v).getMonth() === new Date().getMonth()).length;
         return (
           <Stagger key={g.member_id} className="mb-6 space-y-4">
@@ -91,6 +94,8 @@ export default function MemberHome() {
             {bx && <StaggerItem><CrowdCard b={bx} /></StaggerItem>}
             {bx && <StaggerItem><Milestones b={bx} /></StaggerItem>}
             {bx && <StaggerItem><RenewCard b={bx} onChange={() => { boost.reload(); gyms.reload(); }} /></StaggerItem>}
+            {iv?.offers.length ? <StaggerItem><OffersCard i={iv} /></StaggerItem> : null}
+            {iv?.invite && <StaggerItem><InviteCard i={iv} /></StaggerItem>}
             <StaggerItem>
             <Card title="Payments">
               {g.payments.length ? <ul className="space-y-2 text-sm">{g.payments.map((p) => (

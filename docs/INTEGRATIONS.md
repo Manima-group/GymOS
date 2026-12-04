@@ -30,6 +30,14 @@ Login OTPs and password-reset codes need `otp` and `password_reset` mapped.
    ```
 If SMS isn't ready but WhatsApp has an `otp` template, login OTPs go over WhatsApp.
 
+### Growth messages (Phase 5)
+Bulk messages and automatic messages a gym has re-worded are sent through one general template,
+`gym_message`, whose body is a single variable `{{1}}` (the gym's own text). Register it on WhatsApp
+(Utility/Marketing) and on DLT/MSG91, and map it in `WHATSAPP_TEMPLATES` / the MSG91 flows. Until it is
+mapped, re-worded automatic messages fall back to the standard wording, and bulk WhatsApp/SMS sends
+return 400 (the "From the desk phone" option still works). Also map `win_back`, `welcome` and
+`referral_reward` like the other templates.
+
 Gyms still need the `reminders_sms` / `reminders_whatsapp` feature and message credits.
 
 ## Razorpay — gyms paying Gym-OS (Manima's account)

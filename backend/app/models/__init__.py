@@ -1,5 +1,5 @@
 from app.models.gym import (  # noqa: F401
-    Attendance, Branch, CheckinAttempt, Expense, Lead, LeadNote, Member, MemberStatus, MemberSubscription, MembershipPlan, Notification,
+    Attendance, Branch, CheckinAttempt, Coupon, CouponRedemption, Expense, Lead, LeadNote, Member, MessageCampaign, ReferralReward, MemberStatus, MemberSubscription, MembershipPlan, Notification,
     OnlinePaymentLink, Payment, PaymentMethod, PlanAddon, RenewalRequest, SubscriptionStatus, TodoDone,
 )
 from app.models.identity import OrgUser, OtpCode, PasswordReset, RateLimitHit, StaffRole, User  # noqa: F401

@@ -11,6 +11,7 @@ import {
 } from "@/components/membership-actions";
 import { MemberMeasurements, MemberPlans, MemberPt } from "@/components/member-programs";
 import { api, fmtDate, fmtTime, inr, openAuthed } from "@/lib/api";
+import { CouponField, couponAmount, type AppliedCoupon } from "@/components/coupon-field";
 import { useSession } from "@/lib/session";
 
 export default function MemberDetail() {
@@ -164,16 +165,20 @@ function SubscribeModal({ open, memberId, firstTime, onClose, onDone }: { open: 
   const { busy, error, run } = useSubmit();
   const plan = plans.data?.find((p: { id: number }) => String(p.id) === planId);
   const sale = useSaleTotal(plan, addons, waive, firstTime, Number(discount || 0), Number(settings.data?.tax_percent ?? 0));
-  const total = sale.total;
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const couponOff = coupon ? couponAmount(coupon, sale.total) : 0;
+  const total = Math.max(0, sale.total - couponOff);
+  const rows = coupon ? [...sale.rows, [`Coupon ${coupon.code}`, `− ${inr(couponOff)}`] as [string, string]] : sale.rows;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
       await api(`/members/${memberId}/subscriptions`, { body: {
         plan_id: Number(planId), discount: Number(discount || 0), start_date: start || undefined, addon_ids: addons, waive_admission: waive,
+        coupon_code: coupon?.code,
         balance_due_on: due || undefined, payment: Number(paid) > 0 ? { amount: Number(paid), method } : undefined,
       } });
-      setAddons([]); setDue(""); setPaid(""); setWaive(false);
+      setAddons([]); setDue(""); setPaid(""); setWaive(false); setCoupon(null);
       onDone();
     });
   };
@@ -183,7 +188,7 @@ function SubscribeModal({ open, memberId, firstTime, onClose, onDone }: { open: 
         <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_260px]">
           <div className="space-y-4">
             <Field label="Plan">
-              <Select value={planId} onChange={(e) => { setPlanId(e.target.value); setPaid(""); }} required>
+              <Select value={planId} onChange={(e) => { setPlanId(e.target.value); setPaid(""); setCoupon(null); }} required>
                 <option value="">Select a plan</option>
                 {plans.data?.map((p: { id: number; name: string; price: number; duration_days: number; visit_limit: number | null; tax_inclusive: boolean }) => (
                   <option key={p.id} value={p.id}>{p.name} — {inr(p.price)}{p.tax_inclusive ? "" : " + GST"} / {p.duration_days} days{p.visit_limit ? ` · ${p.visit_limit} visits` : ""}</option>
@@ -198,11 +203,12 @@ function SubscribeModal({ open, memberId, firstTime, onClose, onDone }: { open: 
               <Field label="Discount (₹)"><Input type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} /></Field>
               <Field label="Start date" hint="Blank = today / after current ends"><Input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
             </div>
+            {has("coupons") && <CouponField planId={planId ? Number(planId) : null} memberId={memberId} value={coupon} onChange={setCoupon} />}
             <PaymentFields total={total} paid={paid} setPaid={setPaid} method={method} setMethod={setMethod} due={due} setDue={setDue} />
             <ErrorBox error={error} />
             <Button className="w-full" size="lg" loading={busy}>Save</Button>
           </div>
-          <div className="lg:pt-7"><SaleSummary rows={sale.rows} total={total} /></div>
+          <div className="lg:pt-7"><SaleSummary rows={rows} total={total} /></div>
         </form>
       )}
     </Modal>
