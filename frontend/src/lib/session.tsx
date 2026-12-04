@@ -2,7 +2,7 @@
 import type { GymTheme } from "./theme";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { ApiError, api, auth } from "./api";
+import { ApiError, SESSION_ENDED, api, auth } from "./api";
 
 export type StaffOrg = {
   org_id: number; name: string; type: "single" | "multi"; status: string; plan: string;
@@ -35,6 +35,7 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
   const [me, setMe] = useState<Me | null>(null);
   const [org, setOrg] = useState<StaffOrg | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
 
   const reload = useCallback(async () => {
     if (!auth.token) { router.replace("/login"); return; }
@@ -55,13 +56,28 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
         }
       }
       setMe(m);
-    } catch {
-      auth.clear();
-      router.replace("/login");
+      setOffline(false);
+    } catch (e) {
+      // Only a rejected login logs you out. A server that is restarting or unreachable must not wipe the saved login.
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+        auth.clear();
+        router.replace("/login");
+      } else {
+        setOffline(true);
+      }
     }
   }, [need, router]);
 
   useEffect(() => { reload(); }, [reload]);
+
+  // Any request that finds the login no longer valid (or logging out in another tab) sends this tab to the login page.
+  useEffect(() => {
+    const toLogin = () => router.replace("/login");
+    const onStorage = (e: StorageEvent) => { if (e.key === "gymos.token" && !e.newValue) toLogin(); };
+    window.addEventListener(SESSION_ENDED, toLogin);
+    window.addEventListener("storage", onStorage);
+    return () => { window.removeEventListener(SESSION_ENDED, toLogin); window.removeEventListener("storage", onStorage); };
+  }, [router]);
 
   const value: Ctx = {
     me, org, reload,
@@ -76,6 +92,13 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
       <p className="max-w-md text-slate-600">{blocked} Contact Manima at business@manima.co.in to renew. Your data is safe.</p>
       <PayToReactivate />
       <button className="text-sm font-semibold text-brand-600" onClick={value.logout}>Log out</button>
+    </div>
+  );
+  if (offline && !me) return (
+    <div className="bg-grid flex h-screen flex-col items-center justify-center gap-3 p-6 text-center">
+      <h1 className="text-2xl font-bold">Can&apos;t reach Gym-OS right now</h1>
+      <p className="max-w-md text-slate-600">The server may be restarting. You are still logged in.</p>
+      <button className="text-sm font-semibold text-brand-600" onClick={() => { setOffline(false); reload(); }}>Try again</button>
     </div>
   );
   if (!me) return <SplashLoader />;

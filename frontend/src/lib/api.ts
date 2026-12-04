@@ -64,6 +64,14 @@ async function refreshToken(): Promise<boolean> {
   return true;
 }
 
+/** Fired when the saved login stops working (expired, signed out elsewhere, or cleared in another tab). */
+export const SESSION_ENDED = "gymos:session-ended";
+
+function sessionEnded() {
+  auth.clear();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_ENDED));
+}
+
 type Opts = { method?: string; body?: unknown; org?: boolean; raw?: boolean; params?: Record<string, unknown> };
 
 export async function api<T = any>(path: string, opts: Opts = {}, retried = false): Promise<T> {
@@ -80,6 +88,8 @@ export async function api<T = any>(path: string, opts: Opts = {}, retried = fals
     headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
   });
   if (r.status === 401 && !retried && (await refreshToken())) return api<T>(path, opts, true);
+  // Sign-in steps (wrong password, wrong OTP or code) also answer 401: those are not a lost session.
+  if (r.status === 401 && headers.Authorization && (!path.startsWith("/auth/") || path === "/auth/me")) sessionEnded();
   if (!r.ok) {
     let detail: unknown = r.statusText;
     try { detail = (await r.json()).detail; } catch { /* non-json */ }
