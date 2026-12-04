@@ -11,7 +11,7 @@ from app.models import Branch, TodoDone
 from app.modules.desk_tools import wa_link
 
 router = APIRouter(tags=["owner insights"])
-KINDS = "^(renew|lapsed|dues|dropoff|lead|birthday)$"
+KINDS = "^(renew|lapsed|dues|dropoff|lead|birthday|request)$"
 
 
 def _branch(ctx: TenantContext, branch_id: int | None) -> int | None:

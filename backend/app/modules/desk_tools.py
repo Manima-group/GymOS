@@ -25,7 +25,6 @@ from app.core.audit import audit
 from app.core.deps import TenantContext, require
 from app.core.entitlements import effective_limits
 from app.core.errors import bad_request
-from app.core.permissions import has_permission
 from app.core.setup import ensure_live
 from app.core.sequences import next_seq
 from app.core.utils import normalize_phone, sheet_safe
@@ -448,7 +447,7 @@ def cash_summary(day: date | None = None, branch_id: int | None = None,
     if branch_id:
         ctx.owned(Branch, branch_id)
         conds.append(Payment.branch_id == branch_id)
-    see_all = has_permission(ctx.role, "reports.read")
+    see_all = ctx.can("reports.read")
     if not see_all:
         conds.append(Payment.recorded_by == ctx.user.id)
     rows = ctx.db.execute(select(Payment.recorded_by, Payment.method, Payment.status,

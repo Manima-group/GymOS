@@ -208,7 +208,8 @@ def staff_out(ou: OrgUser, gym_code: str | None = None) -> dict:
     u = ou.user
     return {"id": ou.id, "user_id": u.id, "full_name": u.full_name, "email": u.email, "phone": u.phone,
             "role": ou.role.value, "branch_id": ou.branch_id, "is_active": ou.is_active,
-            "staff_code": ou.staff_code, "staff_id": staff_display_id(gym_code, ou.staff_code)}
+            "staff_code": ou.staff_code, "staff_id": staff_display_id(gym_code, ou.staff_code),
+            "grants": ou.perm_grants or [], "revokes": ou.perm_revokes or []}
 
 
 @router.get("/staff")

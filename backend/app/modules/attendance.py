@@ -6,13 +6,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core import checkin, ratelimit, themes
+from app.core import checkin, engage, ratelimit, themes
+from app.core.insights import local_today
 from app.core.codes import member_display_id
 from app.core.db import get_db, utcnow
 from app.core.deps import TenantContext, get_current_user, require
 from app.core.entitlements import enabled_features, org_is_operational
 from app.core.errors import bad_request, forbidden, not_found
-from app.core.permissions import has_permission
 from app.core.ratelimit import client_ip
 from app.core.security import verify_rotating_qr_token
 from app.core.setup import ensure_live
@@ -207,14 +207,16 @@ def qr_checkin(body: QrCheckinIn, request: Request, user: User = Depends(get_cur
     if refusals >= checkin.MANY_REFUSALS:
         flags.append("many_refusals")
     # g. accepted
+    before = engage.stats(db, member, local_today()) if "member_engage" in feats else None
     a = Attendance(org_id=org.id, branch_id=branch.id, member_id=member.id, method=method, flags=flags or None)
     db.add(a)
     _use_visit(sub)
     db.flush()
     _record(db, request, branch=branch, user_id=user.id, member=member, status_="accepted", loc=loc, flags=flags,
             attendance_id=a.id)
+    celebrate = engage.celebration(before, engage.stats(db, member, local_today())) if before else None
     db.commit()
-    return {**_result(member, sub, a, True, branch, warning), "status": "accepted"}
+    return {**_result(member, sub, a, True, branch, warning), "status": "accepted", "celebrate": celebrate}
 
 
 @router.post("/attendance/checkin")
@@ -232,14 +234,14 @@ def manual_checkin(body: ManualCheckinIn, request: Request,
     try:
         sub = _validate_membership(ctx.db, member, branch)
     except HTTPException:
-        if not (body.force and has_permission(ctx.role, "subscriptions.write")):
+        if not (body.force and ctx.can("subscriptions.write")):
             raise
         sub = current_subscription(ctx.db, member.id)
     warning = None
     dues = dues_block(ctx.org, ctx.features, sub)
     if dues:
         warning = f"{_dues_text(dues[1], dues[2])} Collect it before the member trains."
-        if dues[0] == "block" and not (body.force and has_permission(ctx.role, "subscriptions.write")):
+        if dues[0] == "block" and not (body.force and ctx.can("subscriptions.write")):
             raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED,
                                 {"code": "dues_overdue", "message": f"{_dues_text(dues[1], dues[2])} "
                                  "Collect the balance first, or a manager can let them in.",

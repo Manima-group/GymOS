@@ -161,9 +161,13 @@ def create_member(body: MemberIn, ctx: TenantContext = Depends(require("members.
     ctx.db.add(m)
     if body.lead_id:
         lead = ctx.owned(Lead, body.lead_id)
+        if lead.status != "converted":  # counted on the staff scorecard as an enquiry converted
+            audit(ctx.db, "lead.status", user_id=ctx.user.id, org_id=ctx.org_id, entity="lead", entity_id=lead.id,
+                  name=lead.full_name, before=lead.status, after="converted")
         lead.status = "converted"
     ctx.db.flush()
-    audit(ctx.db, "member.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="member", entity_id=m.id)
+    audit(ctx.db, "member.create", user_id=ctx.user.id, org_id=ctx.org_id, entity="member", entity_id=m.id,
+          name=m.full_name)
     ctx.db.commit()
     return member_out(m, gym_code=ctx.org.gym_code)
 
@@ -195,5 +199,7 @@ def update_member(member_id: int, body: MemberPatch, ctx: TenantContext = Depend
         ctx.owned(Branch, data["home_branch_id"])
     for k, v in data.items():
         setattr(m, k, v)
+    audit(ctx.db, "member.update", user_id=ctx.user.id, org_id=ctx.org_id, entity="member", entity_id=m.id,
+          name=m.full_name, fields=sorted(data))
     ctx.db.commit()
     return member_out(m, current_subscription(ctx.db, m.id), ctx.org.gym_code)

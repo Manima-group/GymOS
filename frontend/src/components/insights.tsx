@@ -2,7 +2,7 @@
 /** Owner insights (feature owner_insights): today's to-do, drop-offs, money forecast, last week. */
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowRight, Cake, Check, HeartPulse, MessageCircle, PhoneCall, RotateCcw, Sparkles, TrendingDown, UserPlus, Wallet,
+  ArrowRight, Cake, Check, HandCoins, HeartPulse, MessageCircle, PhoneCall, RotateCcw, Sparkles, TrendingDown, UserPlus, Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { useState, type ComponentType } from "react";
@@ -21,6 +21,7 @@ export const KIND: Record<string, { label: string; icon: ComponentType<{ classNa
   dropoff: { label: "Going quiet", icon: TrendingDown, tone: "bg-amber-50 text-amber-600" },
   lead: { label: "Enquiry", icon: UserPlus, tone: "bg-blue-50 text-blue-600" },
   birthday: { label: "Birthday", icon: Cake, tone: "bg-pink-50 text-pink-600" },
+  request: { label: "Asked to renew", icon: HandCoins, tone: "bg-emerald-50 text-emerald-600" },
 };
 
 /** The to-do list: tap WhatsApp to send the ready message, tick when done. */

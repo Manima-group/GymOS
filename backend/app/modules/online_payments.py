@@ -352,7 +352,7 @@ async def razorpay_gym_webhook(org_id: int, request: Request, db: Session = Depe
     pl, pay = _entities(evt)
     link = db.scalar(select(OnlinePaymentLink).where(OnlinePaymentLink.provider_link_id == pl.get("id"))
                      .with_for_update()) if pl.get("id") else None
-    if not link or link.org_id != org.id or link.purpose != "member":
+    if not link or link.org_id != org.id or link.purpose not in ("member", "renewal"):
         return {"ok": True, "ignored": True}
     event = evt.get("event", "")
     if event != "payment_link.paid":
@@ -361,8 +361,15 @@ async def razorpay_gym_webhook(org_id: int, request: Request, db: Session = Depe
         return {"ok": True}
     if link.status == "paid":
         return {"ok": True, "duplicate": True}  # Razorpay retries webhooks; record once
-    sub = db.get(MemberSubscription, link.subscription_id) if link.subscription_id else None
     member = db.get(Member, link.member_id)
+    if link.purpose == "renewal" and not link.subscription_id:  # renewed in the member app: membership starts now
+        from app.models import MembershipPlan
+        from app.modules.member_app import create_renewal
+        plan = db.get(MembershipPlan, link.plan_id) if link.plan_id else None
+        if not plan or not member:
+            return {"ok": True, "ignored": True}
+        link.subscription_id = create_renewal(db, org, enabled_features(db, org), member, plan).id
+    sub = db.get(MemberSubscription, link.subscription_id) if link.subscription_id else None
     amount = (Decimal(pl.get("amount_paid") or pay.get("amount") or 0) / 100).quantize(Decimal("0.01"))
     p = post_payment(db, org, enabled_features(db, org), None, member, sub,
                      PaymentIn(amount=amount, method=PaymentMethod.online, reference=pay.get("id"),

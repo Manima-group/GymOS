@@ -10,7 +10,7 @@ import { ApiError, api, auth, fmtDate } from "@/lib/api";
 type Landing = { branch_code: string; branch_name: string; area: string; gym_name: string; branding: { primary_color?: string; logo_url?: string };
   rotating_qr: boolean; enquiry_enabled: boolean; location_check: boolean };
 
-type Ok = { duplicate: boolean; message: string; at_local: string; member: { name: string }; branch: { name: string; area: string }; warning?: string | null;
+type Ok = { duplicate: boolean; message: string; at_local: string; member: { name: string }; branch: { name: string; area: string }; warning?: string | null; celebrate?: string | null;
   subscription: { plan_name: string; end_date: string; days_left: number; amount_due: number; visits_allowed?: number | null; visits_left?: number | null } | null };
 type Refused = { code: string; message: string };
 
@@ -144,6 +144,9 @@ function Success({ ok }: { ok: Ok }) {
     <main className="flex min-h-screen flex-col items-center justify-center bg-emerald-600 px-6 text-center text-white">
       <CheckCircle2 className="h-28 w-28" strokeWidth={1.5} />
       <h1 className="mt-6 text-4xl font-bold">{ok.duplicate ? "Already checked in" : `Welcome, ${first}`}</h1>
+      {ok.celebrate && (
+        <p className="mt-5 animate-[pop_.5s_ease-out] rounded-full bg-white px-5 py-2 text-base font-bold text-emerald-700 shadow-lg">{ok.celebrate}</p>
+      )}
       <p className="mt-3 text-lg text-emerald-50">{ok.duplicate ? `You checked in at ${ok.at_local}. No need to scan again.` : `Checked in at ${ok.at_local} • ${ok.branch.name}`}</p>
       {s && (
         <p className="mt-8 rounded-2xl bg-white/15 px-5 py-3 text-sm">

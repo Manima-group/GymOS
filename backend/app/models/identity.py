@@ -56,6 +56,8 @@ class OrgUser(Base, TimestampMixin):
     role: Mapped[StaffRole] = mapped_column(Enum(StaffRole, name="staff_role"))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     staff_code: Mapped[str | None] = mapped_column(String(12))  # S0001, shown as POWERFIT-S0001 on the staff card
+    perm_grants: Mapped[list | None] = mapped_column(JSON)  # extra permissions for this person (staff_permissions)
+    perm_revokes: Mapped[list | None] = mapped_column(JSON)  # role permissions taken away from this person
 
     user: Mapped[User] = relationship(back_populates="org_roles", lazy="joined")
 

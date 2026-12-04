@@ -1,6 +1,6 @@
 "use client";
 import {
-  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound, AlarmClock, Sparkles } from "lucide-react";
+  Apple, BarChart3, Building2, CalendarDays, Dumbbell, ShoppingBag, PiggyBank, CalendarCheck, CreditCard, LayoutDashboard, ListChecks, Rocket, Settings, ShieldAlert, UserPlus, Users, UsersRound, AlarmClock, Sparkles, History } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AppLocationBanner } from "@/components/checkin-settings";
@@ -13,22 +13,23 @@ import { applyTheme } from "@/lib/theme";
 const NAV: NavItem[] = [
   { href: "/app/setup", label: "Setup guide", icon: Rocket, roles: ["owner"], group: "Get started" },
   { href: "/app", label: "Home", icon: LayoutDashboard, roles: ["owner", "manager", "accountant"], group: "Daily work", needsLive: true },
-  { href: "/app/insights", label: "Insights", icon: Sparkles, feature: "owner_insights", optional: true, roles: ["owner", "manager"], group: "Daily work", needsLive: true, hint: "Who to contact today and money ahead" },
+  { href: "/app/insights", label: "Insights", icon: Sparkles, feature: "owner_insights", optional: true, roles: ["owner", "manager"], perm: "reports.read", group: "Daily work", needsLive: true, hint: "Who to contact today and money ahead" },
   { href: "/app/attendance", label: "Check-ins", icon: CalendarCheck, feature: "attendance_qr", group: "Daily work", needsLive: true, hint: "Who came to the gym today" },
-  { href: "/app/checkin-review", label: "Check-in review", icon: ShieldAlert, feature: "attendance_qr", roles: ["owner", "manager"], group: "Daily work", needsLive: true, hint: "Refused and suspicious check-ins" },
+  { href: "/app/checkin-review", label: "Check-in review", icon: ShieldAlert, feature: "attendance_qr", roles: ["owner", "manager"], perm: "checkins.review", group: "Daily work", needsLive: true, hint: "Refused and suspicious check-ins" },
   { href: "/app/members", label: "Members", icon: Users, feature: "members", group: "Daily work", needsLive: true, hint: "Add, renew and find members" },
   { href: "/app/trainers", label: "Personal training", icon: Dumbbell, feature: "trainers", optional: true, roles: ["owner", "manager", "front_desk", "trainer"], group: "Daily work", needsLive: true, hint: "PT clients and sessions" },
   { href: "/app/classes", label: "Classes", icon: CalendarDays, feature: "classes", optional: true, group: "Daily work", needsLive: true, hint: "Group classes and bookings" },
   { href: "/app/workouts", label: "Workout & diet", icon: Apple, feature: "workouts", optional: true, roles: ["owner", "manager", "trainer"], group: "Daily work", needsLive: true, hint: "Plans for members" },
   { href: "/app/reports", label: "Renewals due", icon: BarChart3, roles: ["owner", "manager", "front_desk"], group: "Daily work", needsLive: true, hint: "Memberships ending soon" },
-  { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
+  { href: "/app/payments", label: "Payments", icon: CreditCard, feature: "payments", roles: ["owner", "manager", "accountant"], perm: "payments.read", group: "Money", needsLive: true },
   { href: "/app/dues", label: "Dues", icon: AlarmClock, feature: "dues_tracking", optional: true, roles: ["owner", "manager", "front_desk", "accountant"], group: "Money", needsLive: true, hint: "Balances to collect and overdue members" },
   { href: "/app/shop", label: "Shop", icon: ShoppingBag, feature: "pos", optional: true, roles: ["owner", "manager", "front_desk", "accountant"], group: "Money", needsLive: true, hint: "Sell supplements and merchandise" },
-  { href: "/app/expenses", label: "Expenses & profit", icon: PiggyBank, feature: "expenses", optional: true, roles: ["owner", "manager", "accountant"], group: "Money", needsLive: true },
-  { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], group: "Grow", needsLive: true, hint: "People interested in joining" },
-  { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"], group: "Your gym" },
+  { href: "/app/expenses", label: "Expenses & profit", icon: PiggyBank, feature: "expenses", optional: true, roles: ["owner", "manager", "accountant"], perm: "expenses.write", group: "Money", needsLive: true },
+  { href: "/app/leads", label: "Enquiries", icon: UserPlus, feature: "crm", roles: ["owner", "manager", "front_desk"], perm: "leads.read", group: "Grow", needsLive: true, hint: "People interested in joining" },
+  { href: "/app/plans", label: "Membership plans", icon: ListChecks, feature: "memberships", roles: ["owner", "manager"], perm: "plans.write", group: "Your gym" },
   { href: "/app/branches", label: "Branches & QR", icon: Building2, group: "Your gym" },
-  { href: "/app/staff", label: "Staff", icon: UsersRound, roles: ["owner", "manager"], group: "Your gym" },
+  { href: "/app/staff", label: "Staff", icon: UsersRound, roles: ["owner", "manager"], perm: "staff.read", group: "Your gym" },
+  { href: "/app/activity", label: "Activity log", icon: History, feature: "activity_log", optional: true, roles: ["owner"], group: "Your gym", hint: "Who did what in your gym" },
   { href: "/app/settings", label: "Settings", icon: Settings, roles: ["owner"], group: "Your gym" },
 ];
 
