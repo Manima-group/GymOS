@@ -21,7 +21,7 @@ from app.models import (
     Attendance, CheckinAttempt, Coupon, Member, MemberStatus, MemberSubscription, Organization, OrgStatus, OrgUser, Payment, PtSubscription, StaffRole,
     SubscriptionStatus,
 )
-from app.modules.notify import dispatch_queued, queue
+from app.modules.notify import dispatch_queued, free_text_ok, queue
 
 log = logging.getLogger("gymos.jobs")
 RENEWAL_DAYS = (7, 3, 1)
@@ -88,7 +88,8 @@ class _Rules:
         if not self.on(rule):
             return
         text = self.rules.get(rule, {}).get("text") if self.custom else ""
-        if text:
+        chans = member_channels(self.feats)
+        if text and chans and free_text_ok(chans[0]):  # otherwise the standard (approved) wording goes out
             values = {"name": m.full_name.split()[0], "gym": self.org.name, **{k: str(v) for k, v in payload.items()}}
             _send_member(self.db, self.org, m, self.feats, "gym_message", {"text": growth.fill(text, values)}, key)
         else:

@@ -6,15 +6,18 @@ import { Suspense, useState } from "react";
 import { Button, ErrorBox, Field, Input, Select, Spinner, cx, useLoad, useSubmit } from "@/components/ui";
 import { api } from "@/lib/api";
 
-type Info = { gym_name: string; gym_code: string; logo_url: string | null; branches: { code: string; name: string; area: string }[] };
+type Info = { gym_name: string; gym_code: string; logo_url: string | null; branches: { code: string; name: string; area: string }[];
+  invited_by?: string | null; friend_offer?: string | null };
 const GOALS = ["Weight loss", "Muscle gain", "Get fit", "Personal training", "Zumba / classes", "Other"];
 const TIMES = ["Morning", "Afternoon", "Evening"];
 
 /** Public enquiry form a gym links from its website, Instagram bio or Google profile (feature leads_pro). */
 function EnquiryForm() {
   const { code } = useParams<{ code: string }>();
-  const src = useSearchParams().get("src");
-  const info = useLoad<Info>(() => api(`/public/enquiry/${code}`, { org: false }), [code]);
+  const params = useSearchParams();
+  const src = params.get("src");
+  const ref = params.get("ref");
+  const info = useLoad<Info>(() => api(`/public/enquiry/${code}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`, { org: false }), [code, ref]);
   const [f, setF] = useState({ full_name: "", phone: "", branch_code: "", preferred_time: "", company: "" });
   const [goals, setGoals] = useState<string[]>([]);
   const [done, setDone] = useState<string | null>(null);
@@ -32,7 +35,12 @@ function EnquiryForm() {
           {g.logo_url ? <img src={g.logo_url} alt="" className="mx-auto h-14 w-14 rounded-2xl object-cover shadow-soft" />
             : <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white shadow-glow"><Dumbbell className="h-7 w-7" /></span>}
           <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight text-slate-900">{g.gym_name}</h1>
-          <p className="mt-1.5 text-[15px] text-slate-500">Leave your number and we&apos;ll call you to book a <b className="text-slate-700">free trial</b>.</p>
+          {g.invited_by ? (
+            <div className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-soft ring-1 ring-brand-100">
+              <Sparkles className="h-4 w-4 text-brand-500" />{g.invited_by} invited you{g.friend_offer ? <span className="text-brand-700">· {g.friend_offer}</span> : null}
+            </div>
+          ) : null}
+          <p className="mt-2 text-[15px] text-slate-500">Leave your number and we&apos;ll call you to book a <b className="text-slate-700">free trial</b>.</p>
         </motion.div>
 
         <AnimatePresence mode="wait">
@@ -47,7 +55,7 @@ function EnquiryForm() {
             <motion.form key="form" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
               className="mt-8 space-y-4 rounded-3xl bg-white p-6 shadow-soft ring-1 ring-slate-200/70"
               onSubmit={(e) => { e.preventDefault(); run(async () => {
-                const r = await api(`/public/enquiry/${code}`, { org: false, body: { ...f, branch_code: f.branch_code || undefined, interest: goals.join(", "), source } });
+                const r = await api(`/public/enquiry/${code}`, { org: false, body: { ...f, branch_code: f.branch_code || undefined, interest: goals.join(", "), source, ref: ref || undefined } });
                 setDone(r.message);
               }); }}>
               <Field label="Your name"><Input autoComplete="name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} required minLength={2} /></Field>

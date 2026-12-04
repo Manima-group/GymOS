@@ -179,6 +179,10 @@ def send_campaign(body: CampaignIn, ctx: TenantContext = Depends(require("report
             for m in members[:500]]}
     if body.channel not in _channels(ctx):
         raise bad_request(f"{body.channel.upper()} messages aren't switched on for your gym. Ask Manima to enable them.")
+    from app.modules.notify import free_text_ok
+    if not free_text_ok(body.channel):
+        raise bad_request(f"Group messages by {body.channel.upper()} need an approved message template, which Manima "
+                          "hasn't set up yet. Use 'From the desk phone' for now.")
     if ctx.org.message_credits < len(members):
         raise bad_request(f"This needs {len(members)} message credits and you have {ctx.org.message_credits}. "
                           "Buy credits under Settings.")

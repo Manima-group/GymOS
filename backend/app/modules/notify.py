@@ -114,6 +114,15 @@ def provider_ready(channel: str, template: str | None = None) -> bool:
     return False
 
 
+def free_text_ok(channel: str) -> bool:
+    """Can this channel deliver the gym's own wording (template gym_message)? Always true in dev/log mode."""
+    s = get_settings()
+    provider = {"email": s.email_provider, "sms": s.sms_provider, "whatsapp": s.whatsapp_provider}.get(channel, "log")
+    if provider == "log":
+        return not s.is_prod
+    return channel == "email" or provider_ready(channel, "gym_message")
+
+
 def send_otp(phone: str, template: str, payload: dict) -> str:
     """Login/reset codes go out immediately (not via the outbox) and are never charged to a gym.
     SMS first; WhatsApp when only WhatsApp has the template; 'log' in dev. Returns the channel used."""
