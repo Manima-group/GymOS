@@ -126,3 +126,10 @@ Opt-in features: `membership_tools`, `visit_plans`, `dues_tracking` (off in ever
 | GET/PUT | `/settings/billing` | GST state, dues rule (off/warn/block) and grace days |
 
 Also: plans take `admission_fee`, `visit_limit`, `tax_inclusive`; selling takes `addon_ids`, `waive_admission`, `balance_due_on`; payments take `next_due_on`; members take `gstin`/`state_code`; payments return `cgst`/`sgst`/`igst`. Receipts become GST tax invoices (CGST+SGST or IGST, SAC 999723). QR check-in refuses `no_visits_left` and, under the block rule, `dues_overdue`.
+
+## Owner insights — feature `owner_insights` (Dec 2026, alembic h5i6ins12, off by default)
+- `GET /insights/today?branch_id=` — who to contact today, most urgent first. Kinds: `renew` (ends in 0–3 days), `lapsed` (ended in the last 7 days, not back), `dues` (balance past its due date), `dropoff`, `lead` (follow-up due, needs `crm`), `birthday`. Each item has `why`, a ready `message`, `whatsapp_url`, `value`. Also `done_today`, `by_kind`, `value_at_stake`.
+- `POST /insights/today/done` `{kind, ref_id}` hides an item for today; `DELETE /insights/today/done?kind=&ref_id=` undoes it.
+- `GET /insights/dropoffs?branch_id=` — regulars whose last 14 days fall well below their usual weekly visits, and new members who never came. Each has `reason`, `usual_per_week`, `recent_per_week`, `whatsapp_url`.
+- `GET /insights/forecast?days=30&branch_id=` (7–90, needs `reports.read`) — renewals weighted by recent visits (likely / unsure / at risk) times the gym's own renewal rate (0.7 until there is history), plus dues due and overdue, split by week.
+- `GET /insights/weekly?week_start=` (needs `reports.read`) — last Monday–Sunday: collected and change, check-ins, busiest hour, new members, renewals, top plan, going quiet, overdue, anomalies (cancelled or refunded payments by one staff member). `text` is the message sent to owners every Monday from 9 AM (email, plus WhatsApp when `reminders_whatsapp` is on).

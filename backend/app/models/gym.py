@@ -313,3 +313,16 @@ class Expense(Base, TimestampMixin):
     vendor: Mapped[str] = mapped_column(String(120), default="")
     notes: Mapped[str] = mapped_column(Text, default="")
     recorded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class TodoDone(Base):
+    """An owner's 'Today' to-do item marked done (it disappears for the rest of the day)."""
+    __tablename__ = "todo_done"
+    __table_args__ = (UniqueConstraint("org_id", "day", "kind", "ref_id", name="uq_todo_done"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(20))  # renew | lapsed | dues | dropoff | lead | birthday
+    ref_id: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
