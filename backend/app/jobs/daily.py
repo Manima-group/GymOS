@@ -2,6 +2,7 @@
 
     python -m app.jobs.daily            # all jobs
     python -m app.jobs.daily dispatch   # only send queued notifications
+    python -m app.jobs.daily quality    # only check the WhatsApp number's quality rating (also part of 'all')
 
 All reminders use dedupe keys, so running the job many times a day is safe (idempotent).
 """
@@ -14,6 +15,7 @@ from sqlalchemy import extract, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import checkin, growth, ratelimit
+from app.core import message_safety as safety
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.entitlements import enabled_features, org_is_operational
@@ -75,6 +77,7 @@ class _Rules:
         self.db, self.org, self.feats = db, org, feats
         self.custom = "message_automation" in feats
         self.rules = growth.automation_rules(org) if self.custom else {}
+        self._checked: dict[str, bool] = {}
 
     def on(self, rule: str) -> bool:
         if not self.custom:
@@ -84,12 +87,31 @@ class _Rules:
     def days(self, rule: str, default):
         return self.rules[rule].get("days") or default if self.custom else default
 
+    def _own_words_ok(self, rule: str, text: str, channel: str) -> bool:
+        """Shared-number safety: the gym's wording only while it passes the filter, the gym is within its daily
+        limit and nothing is paused; otherwise the standard approved wording goes out instead."""
+        if channel not in safety.PAID_CHANNELS:
+            return True
+        if rule not in self._checked:
+            problems = safety.check_text(self.db, self.org, text)
+            if problems:
+                safety.log_block(self.db, self.org, user_id=None, channel=channel, source=f"automation:{rule}",
+                                 text=text, reasons=problems)
+            self._checked[rule] = not problems
+        if not self._checked[rule]:
+            return False
+        try:
+            safety.check_send(self.db, self.org, 1, bulk=False)
+        except safety.MessageRefused:
+            return False
+        return True
+
     def send(self, rule: str, m: Member, template: str, payload: dict, key: str) -> None:
         if not self.on(rule):
             return
         text = self.rules.get(rule, {}).get("text") if self.custom else ""
         chans = member_channels(self.feats)
-        if text and chans and free_text_ok(chans[0]):  # otherwise the standard (approved) wording goes out
+        if text and chans and free_text_ok(chans[0]) and self._own_words_ok(rule, text, chans[0]):
             values = {"name": m.full_name.split()[0], "gym": self.org.name, **{k: str(v) for k, v in payload.items()}}
             _send_member(self.db, self.org, m, self.feats, "gym_message", {"text": growth.fill(text, values)}, key)
         else:
@@ -341,6 +363,7 @@ def run_all(db: Session, today: date | None = None, send_summary: bool | None = 
     now = now or datetime.now(timezone.utc)
     if send_summary is None:  # owners get the summary once, in the evening (IST)
         send_summary = datetime.now(ZoneInfo("Asia/Kolkata")).hour >= 21
+    safety.check_whatsapp_quality(db)  # before sending, so a bad rating pauses gym-written messages first
     unfrozen = auto_unfreeze(db, today)
     expired = expire_subscriptions(db, today)
     orgs = list(db.scalars(select(Organization)))
@@ -364,5 +387,8 @@ if __name__ == "__main__":
     with SessionLocal() as session:
         if len(sys.argv) > 1 and sys.argv[1] == "dispatch":
             print(dispatch_queued(session))
+        elif len(sys.argv) > 1 and sys.argv[1] == "quality":
+            print(safety.check_whatsapp_quality(session))
+            session.commit()
         else:
             print(run_all(session))

@@ -52,6 +52,8 @@ TEMPLATES = {
                        "membership. Thank you for spreading the word 🙌",
     "saas_renewal_due": "Your Gymozo {plan} subscription for {gym} renews on {date}. Amount ₹{amount}.",
     "saas_suspended": "Your Gymozo subscription for {gym} is suspended due to non-payment. Renew to restore access.",
+    # to Manima's admins only (email): shared-number safety alerts (core/message_safety.py)
+    "platform_alert": "Gymozo alert: {text}",
 }
 
 
@@ -165,11 +167,22 @@ def queue(db: Session, *, org_id: int | None, channel: str, recipient: str, temp
 def dispatch_queued(db: Session, batch: int = 200) -> dict:
     """Send queued notifications, charging message credits for paid channels."""
     stats = {"sent": 0, "failed": 0, "skipped": 0}
-    rows = db.scalars(select(Notification).where(Notification.status == "queued")
-                      .order_by(Notification.id).limit(batch).with_for_update(skip_locked=True))
+    from app.core import message_safety as safety
+    rows = list(db.scalars(select(Notification).where(Notification.status == "queued")
+                           .order_by(Notification.id).limit(batch).with_for_update(skip_locked=True)))
+    pause = safety.paused(db) if any(n.template == safety.FREE_TEXT for n in rows) else None
     for n in rows:
         cost = CHANNEL_CREDIT_COST.get(n.channel, 0)
         org = db.get(Organization, n.org_id) if n.org_id else None
+        if n.channel in safety.PAID_CHANNELS:  # shared-number safety: never charged when held back
+            off = safety.org_off(org) if org else None
+            why = ("messages switched off for this gym by Manima" if off == "all" or (
+                off == "free_text" and n.template == safety.FREE_TEXT) else
+                   pause if n.template == safety.FREE_TEXT else None)
+            if why:
+                n.status, n.error = "skipped", why[:500]
+                stats["skipped"] += 1
+                continue
         if org and cost and org.message_credits < cost:
             n.status, n.error = "skipped", "insufficient message credits"
             stats["skipped"] += 1

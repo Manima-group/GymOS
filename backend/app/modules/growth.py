@@ -18,6 +18,7 @@ from sqlalchemy import extract, func, select
 from sqlalchemy.orm import Session
 
 from app.core import growth
+from app.core import message_safety as safety
 from app.core.audit import audit
 from app.core.db import get_db
 from app.core.deps import TenantContext, get_current_user, require
@@ -68,6 +69,8 @@ def set_automation(key: str, body: RuleIn, ctx: TenantContext = Depends(require(
     info = growth.RULES[key]
     rules = growth.automation_rules(ctx.org)
     r = {"on": body.on, "text": body.text.strip()}
+    if r["text"] and r["text"] != rules[key].get("text"):
+        _check_own_words(ctx, r["text"], (_channels(ctx) or ["email"])[0], f"automation:{key}")
     if "days" in info:
         r["days"] = body.days or info["days"]
     if info.get("coupon"):
@@ -80,6 +83,31 @@ def set_automation(key: str, body: RuleIn, ctx: TenantContext = Depends(require(
     audit(ctx.db, "growth.automation", user_id=ctx.user.id, org_id=ctx.org_id, rule=key, on=body.on)
     ctx.db.commit()
     return {"key": key, **r}
+
+
+# ======================= shared-number safety =======================
+def _check_own_words(ctx: TenantContext, text: str, channel: str, source: str) -> None:
+    """The gym's own wording goes out from Gymozo's shared number: rules accepted first, then the filter."""
+    if channel in safety.PAID_CHANNELS and not safety.rules_accepted(ctx.org):
+        raise bad_request("Please read and accept the message rules before sending messages in your own words.")
+    try:
+        safety.refuse_text(ctx.db, ctx.org, user_id=ctx.user.id, channel=channel, source=source, text=text)
+    except safety.MessageRefused as e:
+        raise bad_request(e.message)
+
+
+@router.get("/growth/safety")
+def message_safety_status(ctx: TenantContext = Depends(require("reports.read"))):
+    return safety.status(ctx.db, ctx.org)
+
+
+@router.post("/growth/message-rules/accept")
+def accept_message_rules(ctx: TenantContext = Depends(require("settings.write"))):
+    ctx.org.messaging = {**(ctx.org.messaging or {}), "rules_version": safety.RULES_VERSION,
+                         "rules_accepted_at": datetime.now(timezone.utc).isoformat(), "rules_accepted_by": ctx.user.id}
+    audit(ctx.db, "growth.message_rules", user_id=ctx.user.id, org_id=ctx.org_id, version=safety.RULES_VERSION)
+    ctx.db.commit()
+    return safety.status(ctx.db, ctx.org)
 
 
 # ======================= audiences & bulk messages =======================
@@ -143,10 +171,24 @@ def _channels(ctx: TenantContext) -> list[str]:
     return [c for c, f in CHANNEL_FEATURE.items() if f in ctx.features]
 
 
+def _reachable(ctx: TenantContext, members: list[Member]) -> list[Member]:
+    """Bulk WhatsApp/SMS from the shared number only reach members with a live membership or one that ended
+    lately: people who haven't heard from the gym in months are the ones who block and report."""
+    if not members:
+        return members
+    since = date.today() - timedelta(days=safety.limits(ctx.db)["recent_ended_days"])
+    ok = set(ctx.db.scalars(select(MemberSubscription.member_id).where(
+        MemberSubscription.org_id == ctx.org_id, MemberSubscription.status != SubscriptionStatus.cancelled,
+        MemberSubscription.end_date >= since, MemberSubscription.member_id.in_([m.id for m in members]))))
+    return [m for m in members if m.id in ok]
+
+
 @router.post("/growth/audience")
 def audience(body: AudienceIn, ctx: TenantContext = Depends(require("reports.read", "bulk_messages"))):
     members = _audience(ctx, body)
+    reach = len(_reachable(ctx, [m for m in members[:MAX_RECIPIENTS] if m.phone]))
     return {"count": min(len(members), MAX_RECIPIENTS), "too_many": len(members) > MAX_RECIPIENTS,
+            "reachable": reach,
             "sample": [{"id": m.id, "name": m.full_name, "phone": m.phone} for m in members[:8]],
             "channels": _channels(ctx), "credits": ctx.org.message_credits,
             "audiences": [{"key": k, "label": v} for k, v in AUDIENCES.items()]}
@@ -183,9 +225,18 @@ def send_campaign(body: CampaignIn, ctx: TenantContext = Depends(require("report
     if not free_text_ok(body.channel):
         raise bad_request(f"Group messages by {body.channel.upper()} need an approved message template, which Manima "
                           "hasn't set up yet. Use 'From the desk phone' for now.")
+    _check_own_words(ctx, body.text, body.channel, "campaign")
+    members = _reachable(ctx, members)
+    if not members:
+        raise bad_request("Nobody in this group has a live membership or one that ended in the last "
+                          f"{safety.limits(ctx.db)['recent_ended_days']} days. Send from the desk phone instead.")
     if ctx.org.message_credits < len(members):
         raise bad_request(f"This needs {len(members)} message credits and you have {ctx.org.message_credits}. "
                           "Buy credits under Settings.")
+    try:
+        safety.check_send(ctx.db, ctx.org, len(members), bulk=True)
+    except safety.MessageRefused as e:
+        raise bad_request(e.message)
     c = MessageCampaign(org_id=ctx.org_id, created_by=ctx.user.id, audience=body.audience,
                         filters={"days": body.days, "branch_id": body.branch_id}, channel=body.channel,
                         text=body.text, recipients=len(members), coupon_id=coupon.id if coupon else None)

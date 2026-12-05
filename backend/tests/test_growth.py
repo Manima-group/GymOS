@@ -27,6 +27,7 @@ def gym(client, admin):
     _enable(admin, owner, "message_automation", "bulk_messages", "coupons", "referrals")
     owner.plan = owner.get("/membership-plans").json()[0]
     owner.code = owner.get("/context").json()["gym_code"]
+    assert owner.post("/growth/message-rules/accept").status_code == 200  # shared-number rules (message_safety)
     with SessionLocal() as db:
         db.get(Organization, owner.org_id).message_credits = 100
         db.commit()

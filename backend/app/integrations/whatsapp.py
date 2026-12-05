@@ -59,3 +59,21 @@ def send_template(phone: str, template: str, payload: dict) -> str:
         return resp.json()["messages"][0]["id"]
     except (ValueError, KeyError, IndexError):
         return ""
+
+
+def number_health() -> dict:
+    """Meta's view of the sending number: quality_rating (GREEN/YELLOW/RED/UNKNOWN), messaging_limit_tier
+    (TIER_250, TIER_1K, ...), status (CONNECTED/FLAGGED/RESTRICTED) and display_phone_number."""
+    s = get_settings()
+    if not (s.whatsapp_token and s.whatsapp_phone_number_id):
+        raise ProviderNotConfigured("WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID are not set")
+    resp = httpx.get(f"https://graph.facebook.com/{s.whatsapp_api_version}/{s.whatsapp_phone_number_id}",
+                     params={"fields": "quality_rating,messaging_limit_tier,status,display_phone_number"},
+                     headers={"Authorization": f"Bearer {s.whatsapp_token}"}, timeout=10)
+    if resp.status_code >= 400:
+        try:
+            msg = resp.json().get("error", {}).get("message", "")
+        except ValueError:
+            msg = resp.text[:200]
+        raise ProviderError(f"WhatsApp {resp.status_code}: {msg}")
+    return resp.json()

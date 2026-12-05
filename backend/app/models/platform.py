@@ -85,6 +85,9 @@ class Organization(Base, TimestampMixin):
     # "referrals": {"reward_days": 7, "friend_offer": "..."}}
     growth_settings: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     message_credits: Mapped[int] = mapped_column(Integer, default=0)
+    # Shared-number safety (core/message_safety.py): {"off": "free_text"|"all"|None, "off_reason", "off_at",
+    # "rules_version", "rules_accepted_at", "rules_accepted_by"}
+    messaging: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     invoice_seq: Mapped[int] = mapped_column(Integer, default=0)
     member_seq: Mapped[int] = mapped_column(Integer, default=0)
     staff_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -140,3 +143,11 @@ __all__ = [
     "OrgType", "OrgStatus", "Feature", "Plan", "PlanFeature", "Organization",
     "OrgFeatureOverride", "SaasInvoice", "AuditLog",
 ]
+
+
+class PlatformSetting(Base):
+    """Manima-wide settings and state, one JSON value per key (e.g. messaging limits, WhatsApp number quality)."""
+    __tablename__ = "platform_settings"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
