@@ -141,3 +141,8 @@ Also: plans take `admission_fee`, `visit_limit`, `tax_inclusive`; selling takes 
 - Staff: `GET /renewal-requests?status=open`, `POST /renewal-requests/{id}/close` `{status: done|cancelled}`. Open requests also appear on the owner's to-do (`kind: "request"`).
 - QR check-in returns `celebrate` when the visit earns a milestone or completes the weekly goal.
 - Saturdays from 9 AM: members one or two workouts short of keeping a 2+ week streak get `streak_nudge` (once per week).
+
+## White-label (feature `white_label`, opt-in)
+
+See [WHITE_LABEL.md](WHITE_LABEL.md): `/branding`, `/branding/upload`, `/branding/banners`, `/public/brand/{file}`,
+`/public/domain/{host}`, `/public/domain-check`, `PUT /platform/tenants/{id}/white-label`.

@@ -324,8 +324,9 @@ def form_info(code: str, ref: str | None = Query(None, max_length=30), db: Sessi
     referrer = growth.find_referrer(db, org.id, ref) if ref and "referrals" in feats else None
     branches = list(db.scalars(select(Branch).where(Branch.org_id == org.id, Branch.is_active.is_(True))
                                .order_by(Branch.id)))
-    return {"gym_name": org.name, "gym_code": org.gym_code,
-            "logo_url": (org.branding or {}).get("logo_url") if "white_label" in feats else None,
+    wl = "white_label" in feats
+    return {"gym_name": org.name, "gym_code": org.gym_code, "white_label": wl,
+            "logo_url": (org.branding or {}).get("logo_url") if wl else None,
             "branches": [{"code": b.code, "name": b.name, "area": b.area} for b in branches],
             # invite links show who invited the visitor (first name only) and the gym's offer for friends
             "invited_by": referrer.full_name.split()[0] if referrer else None,

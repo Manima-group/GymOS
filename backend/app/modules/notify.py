@@ -10,13 +10,16 @@
 import logging
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr, parseaddr
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.catalog import CHANNEL_CREDIT_COST
+from app.core.brand import is_on
 from app.core.config import get_settings
+from app.core.entitlements import enabled_features
 from app.core.db import utcnow
 from app.integrations import msg91, whatsapp
 from app.integrations.common import ProviderNotConfigured
@@ -25,8 +28,8 @@ from app.models import Notification, Organization
 log = logging.getLogger("gymos.notify")
 
 TEMPLATES = {
-    "otp": "Your Gym-OS login OTP is {code}. Valid for 5 minutes.",
-    "password_reset": "Your Gym-OS password reset code is {code}. Valid for {minutes} minutes. "
+    "otp": "Your {brand} login OTP is {code}. Valid for 5 minutes.",
+    "password_reset": "Your {brand} password reset code is {code}. Valid for {minutes} minutes. "
                       "If you didn't ask for this, ignore this message.",
     "renewal_due": "Hi {name}, your {plan} membership at {gym} expires on {end_date}. Renew to keep training!",
     "membership_expired": "Hi {name}, your membership at {gym} expired on {end_date}. Renew today to continue.",
@@ -54,15 +57,21 @@ TEMPLATES = {
 
 def render(template: str, payload: dict) -> str:
     try:
-        return TEMPLATES[template].format(**payload)
+        # {brand} is the gym's name for a white-label gym (see core/brand.py), otherwise Gym-OS
+        return TEMPLATES[template].format(**{"brand": "Gym-OS", **payload})
     except (KeyError, IndexError):
         return f"[{template}] {payload}"
 
 
-def _send_email(to: str, text: str, subject: str) -> None:
+def _send_email(to: str, text: str, subject: str, sender_name: str | None = None, reply_to: str | None = None) -> None:
     s = get_settings()
     msg = EmailMessage()
-    msg["From"], msg["To"], msg["Subject"] = s.smtp_from, to, subject
+    sender = s.smtp_from
+    if sender_name:  # white-label gym: its own name as the sender, our sending address underneath
+        sender = formataddr((sender_name, parseaddr(s.smtp_from)[1]))
+    msg["From"], msg["To"], msg["Subject"] = sender, to, subject
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.set_content(text)
     if not s.smtp_host:
         raise ProviderNotConfigured("SMTP_HOST is not set")
@@ -79,7 +88,8 @@ def _send_email(to: str, text: str, subject: str) -> None:
         smtp.send_message(msg)
 
 
-def send_now(channel: str, recipient: str, template: str, payload: dict) -> None:
+def send_now(channel: str, recipient: str, template: str, payload: dict, sender: tuple[str, str | None] | None = None) -> None:
+    """sender: (name, reply-to address) for emails from a white-label gym, so they come from the gym, not Gym-OS."""
     s = get_settings()
     text = render(template, payload)
     provider = {"email": s.email_provider, "sms": s.sms_provider, "whatsapp": s.whatsapp_provider}.get(channel, "log")
@@ -89,7 +99,8 @@ def send_now(channel: str, recipient: str, template: str, payload: dict) -> None
         log.info("[%s -> %s] %s", channel, recipient, text)
         return
     if channel == "email" and provider == "smtp":
-        _send_email(recipient, text, subject=template.replace("_", " ").title())
+        name, reply_to = sender or (None, None)
+        _send_email(recipient, text, subject=template.replace("_", " ").title(), sender_name=name, reply_to=reply_to)
         return
     if channel == "sms" and provider == "msg91":
         msg91.send_sms(recipient, template, payload)
@@ -158,15 +169,18 @@ def dispatch_queued(db: Session, batch: int = 200) -> dict:
                       .order_by(Notification.id).limit(batch).with_for_update(skip_locked=True))
     for n in rows:
         cost = CHANNEL_CREDIT_COST.get(n.channel, 0)
-        org = db.get(Organization, n.org_id) if (n.org_id and cost) else None
-        if org and org.message_credits < cost:
+        org = db.get(Organization, n.org_id) if n.org_id else None
+        if org and cost and org.message_credits < cost:
             n.status, n.error = "skipped", "insufficient message credits"
             stats["skipped"] += 1
             continue
         try:
-            send_now(n.channel, n.recipient, n.template, n.payload)
+            sender = None
+            if org and n.channel == "email" and is_on(enabled_features(db, org)):
+                sender = (org.name, org.email)
+            send_now(n.channel, n.recipient, n.template, n.payload, sender)
             n.status, n.sent_at = "sent", utcnow()
-            if org:  # atomic decrement, safe with concurrent workers
+            if org and cost:  # atomic decrement, safe with concurrent workers
                 db.execute(update(Organization).where(Organization.id == org.id)
                            .values(message_credits=Organization.message_credits - cost))
                 db.refresh(org)

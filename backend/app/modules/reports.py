@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import func, select
 
-from app.core import themes
+from app.core import brand, themes
 from app.core.audit import audit
 from app.core.codes import ensure_code_free, staff_display_id
 from app.core.permissions import GRANTABLE_KEYS
@@ -129,6 +129,9 @@ def context(ctx: TenantContext = Depends(get_tenant)):
             "branch_name": branch.name if branch else None, "branch_code": branch.code if branch else None,
             "staff_id": staff_display_id(o.gym_code, ou.staff_code) if ou else None,
             "theme": themes.effective(ctx.db, o, ctx.features),
+            # white-label: the gym's own name, logo and colours replace Gym-OS in the staff app
+            "white_label": brand.is_on(ctx.features),
+            "brand": brand.profile(ctx.db, o, ctx.features) if brand.is_on(ctx.features) else None,
             # what this login may do; the UI hides what it can't (the API checks again on every call)
             "permissions": sorted(k for k in GRANTABLE_KEYS | {"staff.write", "settings.write"} if ctx.can(k)),
             "extra_permissions": ctx.grants, "removed_permissions": ctx.revokes}
@@ -146,8 +149,8 @@ def update_settings(body: SettingsPatch, ctx: TenantContext = Depends(require("s
     data = body.model_dump(exclude_unset=True)
     if "branding" in data and "white_label" not in ctx.features:
         raise forbidden("White-label branding needs the Premium plan")
-    if data.get("branding") is not None and "theme" in (ctx.org.branding or {}):  # theme is set separately
-        data["branding"] = {**data["branding"], "theme": ctx.org.branding["theme"]}
+    if data.get("branding") is not None:  # theme and the white-label brand are saved separately: keep them
+        data["branding"] = {**(ctx.org.branding or {}), **data["branding"]}
     for k in ("email", "phone", "name"):  # a blank field keeps the saved value
         if k in data and data[k] is None:
             data.pop(k)

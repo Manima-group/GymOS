@@ -25,7 +25,7 @@ FEATURES: dict[str, tuple[str, str]] = {
     "pos": ("Shop: POS billing & inventory", "premium"),
     "qr_rotating": ("Rotating anti-cheat QR", "premium"),
     "geofence": ("Geofenced check-in", "premium"),
-    "white_label": ("White-label branding", "premium"),
+    "white_label": ("White-label: the gym's own app (logo, banners, branded logins, no Gym-OS branding)", "premium"),
     "ai": ("AI features (coming soon)", "ai"),
     "member_import": ("Excel/CSV member import", "core"),
     "upi_qr": ("UPI QR for dues (receipts & desk)", "payments"),
@@ -53,7 +53,14 @@ OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat"
           "reports_advanced", "trainers", "classes", "workouts", "pos", "custom_themes",
           "membership_tools", "visit_plans", "dues_tracking", "owner_insights",
           "member_engage", "staff_permissions", "staff_scorecard", "activity_log", "leads_pro",
-          "message_automation", "bulk_messages", "coupons", "referrals"]
+          "message_automation", "bulk_messages", "coupons", "referrals", "white_label"]
+
+WHITE_LABEL_DESCRIPTION = (
+    "Members and staff see the gym's own app, not Gym-OS: the gym's logo, colours, cover photo and welcome line on "
+    "its own login pages (/g/GYMCODE for staff, /m/GYMCODE for members), rotating banners for offers and events, "
+    "the gym's photos, opening hours, contact and WhatsApp buttons on the member home, an installable phone app "
+    "with the gym's icon and name, and no Gym-OS or Manima branding on receipts, invoices, QR posters, emails and "
+    "messages. Manima can also connect the gym's own web address (custom domain).")
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {
     "online_payments": "Members pay dues online through the gym's own Razorpay account (payment links, "
@@ -113,6 +120,7 @@ FEATURE_DESCRIPTIONS: dict[str, str] = {
     "leads_pro": "Enquiries become a sales board: who to follow up today, a contact history for each enquiry, "
                  "an owner per enquiry, lost reasons, conversion by source, a website enquiry form at /e/GYMCODE, "
                  "and Excel import and export of enquiries. Needs the leads (CRM) feature.",
+    "white_label": WHITE_LABEL_DESCRIPTION,
     "cash_summary": "End-of-day collection per staff member and payment method, after voids and refunds, "
                     "for cash hand-over.",
 }
@@ -122,7 +130,7 @@ _PLUS = _BASIC + [
     "reminders_sms", "membership_freeze", "crm",
     "staff_attendance", "multi_branch_dashboard", "data_export",
 ]
-_PREMIUM = _PLUS + ["reminders_whatsapp", "qr_rotating", "geofence", "white_label"]
+_PREMIUM = _PLUS + ["reminders_whatsapp", "qr_rotating", "geofence"]
 
 DEFAULT_PLANS = [
     {

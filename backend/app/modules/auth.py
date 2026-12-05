@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import brand
 from app.core.codes import find_org_by_code, member_display_id, staff_display_id
 from app.core.config import get_settings
 from app.core.db import get_db, utcnow
@@ -47,10 +48,21 @@ class RefreshIn(BaseModel):
 
 class OtpRequestIn(BaseModel):
     phone: str = Field(min_length=10, max_length=15)
+    gym_code: str | None = Field(None, max_length=20, description="the gym's own app (white-label): its name goes in the OTP message")
 
 
-class OtpVerifyIn(OtpRequestIn):
+class OtpVerifyIn(BaseModel):
+    phone: str = Field(min_length=10, max_length=15)
     code: str = Field(min_length=6, max_length=6)
+
+
+def _brand_name(db: Session, org: Organization | None, phone: str | None = None, user_id: int | None = None) -> str:
+    """The name in login and reset messages: a white-label gym's own name when the person belongs to it."""
+    if org is None or not brand.is_on(enabled_features(db, org)):
+        return brand.PLATFORM
+    belongs = (phone and db.scalar(select(Member.id).where(Member.org_id == org.id, Member.phone == phone).limit(1))) \
+        or (user_id and db.scalar(select(OrgUser.id).where(OrgUser.org_id == org.id, OrgUser.user_id == user_id)))
+    return org.name[:30] if belongs else brand.PLATFORM
 
 
 class PasswordChangeIn(BaseModel):
@@ -167,7 +179,8 @@ def otp_request(body: OtpRequestIn, db: Session = Depends(get_db)):
     db.add(OtpCode(phone=phone, code_hash=hash_otp(code),
                    expires_at=utcnow() + timedelta(minutes=s.otp_ttl_minutes)))
     db.commit()
-    send_otp(phone, "otp", {"code": code})
+    org = find_org_by_code(db, body.gym_code) if (body.gym_code or "").strip() else None
+    send_otp(phone, "otp", {"code": code, "brand": _brand_name(db, org, phone=phone)})
     if s.otp_dev_echo:
         resp["dev_otp"] = code
     return resp
@@ -234,7 +247,9 @@ def forgot_password(body: ForgotIn, db: Session = Depends(get_db)):
     db.add(PasswordReset(user_id=user.id, code_hash=hash_otp(code),
                          expires_at=utcnow() + timedelta(minutes=s.password_reset_ttl_minutes)))
     db.commit()
-    payload = {"code": code, "minutes": s.password_reset_ttl_minutes}
+    orgs = [ou.org_id for ou in user.org_roles]
+    org = db.get(Organization, orgs[0]) if len(orgs) == 1 else None  # staff of one gym: that gym's name
+    payload = {"code": code, "minutes": s.password_reset_ttl_minutes, "brand": _brand_name(db, org, user_id=user.id)}
     if user.email:
         send_now("email", user.email, "password_reset", payload)
         resp["channel"] = "email"

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   AlarmClock, Bell, CheckCircle2, Circle, ShieldBan, ShieldCheck, CreditCard, ExternalLink, KeyRound, Lock, Mail, MessageCircle, Palette, Puzzle, QrCode, Receipt, Smartphone, Store,
@@ -114,12 +115,11 @@ function GymCode() {
 function GymDetails() {
   const { has, reload } = useSession();
   const current = useLoad(() => api("/settings"));
-  const [f, setF] = useState({ name: "", phone: "", email: "", gstin: "", tax_percent: "0", primary_color: "#0F172A", logo_url: "" });
+  const [f, setF] = useState({ name: "", phone: "", email: "", gstin: "", tax_percent: "0" });
   const { busy, error, run } = useSubmit();
   useEffect(() => {
     const c = current.data;
-    if (c) setF({ name: c.name, phone: c.phone ?? "", email: c.email ?? "", gstin: c.gstin ?? "", tax_percent: String(c.tax_percent ?? 0),
-      primary_color: c.branding?.primary_color ?? "#0F172A", logo_url: c.branding?.logo_url ?? "" });
+    if (c) setF({ name: c.name, phone: c.phone ?? "", email: c.email ?? "", gstin: c.gstin ?? "", tax_percent: String(c.tax_percent ?? 0) });
   }, [current.data]);
   if (current.loading) return <Spinner />;
   return (
@@ -127,7 +127,6 @@ function GymDetails() {
       <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); run(async () => {
         await api("/settings", { method: "PATCH", body: {
           name: f.name, phone: f.phone, email: f.email, gstin: f.gstin || null, tax_percent: Number(f.tax_percent),
-          ...(has("white_label") ? { branding: { primary_color: f.primary_color, logo_url: f.logo_url } } : {}),
         } });
         toast.success("Saved"); reload();
       }); }}>
@@ -139,10 +138,9 @@ function GymDetails() {
           <Field label="GST rate" hint="0 if you don't charge GST. Prices already include it."><AffixInput suffix="%" type="number" min={0} max={28} value={f.tax_percent} onChange={(e) => setF({ ...f, tax_percent: e.target.value })} /></Field>
         </div>
         {has("white_label") && (
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Brand colour"><Input type="color" value={f.primary_color} onChange={(e) => setF({ ...f, primary_color: e.target.value })} className="p-1" /></Field>
-            <Field label="Logo link"><Input value={f.logo_url} onChange={(e) => setF({ ...f, logo_url: e.target.value })} /></Field>
-          </div>
+          <p className="rounded-2xl bg-brand-50 p-3.5 text-sm text-brand-900 ring-1 ring-brand-100">
+            Your logo, colours, banners and login pages are in <Link href="/app/branding" className="font-semibold underline">Your gym&apos;s app</Link>.
+          </p>
         )}
         <ErrorBox error={error} />
         <div className="flex justify-end"><Button loading={busy}>Save changes</Button></div>

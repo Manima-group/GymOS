@@ -41,8 +41,10 @@ def test_public_gym_lookup_shows_name_only(client):
     signup(client, gym="PowerFit Gym", live=False)
     r = client.get(API + "/public/gym/powerfit")
     assert r.status_code == 200
-    assert set(r.json()) == {"gym_code", "name", "logo_url", "primary_color"}
-    assert r.json()["name"] == "PowerFit Gym"
+    g = r.json()
+    assert g["name"] == "PowerFit Gym" and g["white_label"] is False
+    # a normal gym shows nothing beyond its name (white-label details stay empty)
+    assert all(g[k] is None for k in ("cover_url", "welcome", "tagline", "icon_url", "custom_domain", "logo_url"))
     assert client.get(API + "/public/gym/NOPE1234").status_code == 404
 
 

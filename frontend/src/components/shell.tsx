@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { Logo } from "./brand";
-import { StaffIdCard } from "./id-card";
+import { GymMark, StaffIdCard } from "./id-card";
+import { useBrandedDocument } from "@/lib/brand";
 import { ProgressRing } from "./motion";
 import { Modal, cx } from "./ui";
 import { ROLE_LABEL } from "@/lib/session";
@@ -45,13 +46,23 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
   const [open, setOpen] = useState(false);
   const [idOpen, setIdOpen] = useState(false);
   const motionStyle = useThemeMotion();
+  const brand = org?.white_label ? org.brand ?? null : null;
+  useBrandedDocument(brand);
   const visible = nav.filter((n) => allowed(n) && !(n.anyFeature && !n.anyFeature.some(has)) && !(n.optional && n.feature && !has(n.feature)));
   const groups = visible.reduce<Record<string, NavItem[]>>((acc, n) => ((acc[n.group ?? ""] ??= []).push(n), acc), {});
   const notLive = !!setup && !setup.live;
 
   const sidebar = (
     <nav className="flex h-full flex-col overflow-y-auto px-3 py-5">
-      <Logo href="/app" tone="light" className="mb-6 px-2" />
+      {brand ? (
+        <Link href="/app" className="mb-6 flex items-center gap-3 px-2">
+          <GymMark name={brand.app_name} logoUrl={brand.logo_url} color={brand.accent} className="h-11 w-11 rounded-xl text-lg" />
+          <span className="min-w-0">
+            <span className="block truncate font-display text-lg font-bold leading-tight text-white">{brand.app_name}</span>
+            <span className="side-muted block text-xs">Staff app</span>
+          </span>
+        </Link>
+      ) : <Logo href="/app" tone="light" className="mb-6 px-2" />}
       {notLive && setup && (
         <Link href="/app/setup" onClick={() => setOpen(false)}
           className="group mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-brand-500/30 to-brand-500/10 p-3 ring-1 ring-brand-300/40 transition hover:ring-brand-400/60">
@@ -111,7 +122,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
             <LogOut className="h-4 w-4" />
           </button>
         </div>
-        <div className="side-muted px-2 text-xs opacity-80">Powered by Manima AI Tech Solutions</div>
+        {!brand && <div className="side-muted px-2 text-xs opacity-80">Powered by Manima AI Tech Solutions</div>}
       </div>
     </nav>
   );
@@ -130,7 +141,8 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       </AnimatePresence>
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-xl lg:hidden">
         <button aria-label="Menu" onClick={() => setOpen(!open)} className="rounded-xl p-1.5 hover:bg-slate-100">{open ? <X /> : <Menu />}</button>
-        <span className="flex-1 truncate font-display font-bold">{org?.name ?? "Gym-OS"}</span>
+        {brand && <GymMark name={brand.app_name} logoUrl={brand.logo_url} color={brand.accent} className="h-8 w-8 rounded-lg text-sm" />}
+        <span className="flex-1 truncate font-display font-bold">{brand?.app_name ?? org?.name ?? "Gym-OS"}</span>
         {notLive && <Link href="/app/setup" className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700"><Rocket className="h-3.5 w-3.5" />Setup {setup?.done}/{setup?.total}</Link>}
       </header>
       {org && me && (

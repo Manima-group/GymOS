@@ -73,6 +73,11 @@ def _check(preset: str, motion: str | None, custom: dict | None) -> None:
 def effective(db: Session, org: Organization, feats: set[str] | None = None) -> dict:
     """The theme every screen of this gym should use right now."""
     feats = enabled_features(db, org) if feats is None else feats
+    if "white_label" in feats:  # the gym's own brand colours win over themes (white-label, see core/brand.py)
+        from app.core.brand import colors
+        own = colors(org)
+        if own:
+            return {"preset": "custom", "motion": "glide", "custom": own}
     if not (plan_allows(org) and FEATURE in feats):
         return dict(DEFAULT)
     t = stored(org)

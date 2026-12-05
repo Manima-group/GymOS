@@ -157,5 +157,6 @@ export const EXTRA_FEATURES: { key: string; name: string; what: string }[] = [
   { key: "dues_tracking", name: "Dues & due dates", what: "Part payments with a due date, an overdue list, automatic reminders, and a check-in rule for overdue members." },
   { key: "owner_insights", name: "Owner insights", what: "A daily list of who to contact, members going quiet, the money coming in over the next weeks, and a Monday report on WhatsApp or email." },
   { key: "member_engage", name: "Member motivation", what: "Weekly workout streaks, milestone badges, how busy the gym is right now, personal reminders, today's workout and a Renew button in the member app." },
+  { key: "white_label", name: "Your gym's own app", what: "Your logo, colours and cover photo on your own login pages, offer banners and your photos, hours and WhatsApp button on the member home, an app icon with your name on members' phones, and no Gym-OS branding." },
   { key: "data_export", name: "Excel export", what: "Download members and payments as Excel files." },
 ];

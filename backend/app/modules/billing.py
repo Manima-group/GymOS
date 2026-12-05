@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import brand
 from app.core import gst
 from app.core.codes import member_display_id
 from app.core.audit import audit
@@ -451,7 +452,7 @@ table{{width:100%;border-collapse:collapse;margin-top:8px}}td{{padding:8px;borde
 td:last-child{{text-align:right;white-space:nowrap}}tr.sum td{{border-top:2px solid #0f172a}}tr.due td{{color:#b45309;font-weight:600}}
 table.tax td{{font-size:14px;color:#334155;padding:6px 8px}}.muted{{color:#64748b;font-size:14px}}
 .void{{color:#dc2626;font-weight:700;font-size:20px}}@media print{{button{{display:none}}}}</style></head><body>
-<h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gstin}
+{brand.receipt_header(ctx.db, org, ctx.features)}<h2>{e(org.name)}</h2><p class="muted">{e(b.name)} • {e(b.area)}<br>{e(b.address)}</p>{gstin}
 <h3>{title} {e(p.invoice_no)}</h3><p>Date: {p.paid_at:%d %b %Y}<br>Member: {e(m.full_name)} (ID {e(member_display_id(org.gym_code, m.member_code))})
 <br>Phone: {e(m.phone)}{member_gst}</p><table>{rows}</table>{tax_html}{status_html}{upi}
-<p class="muted">Powered by Gym-OS</p><button onclick="window.print()">Print / Save PDF</button></body></html>"""
+{brand.receipt_footer(ctx.features)}<button onclick="window.print()">Print / Save PDF</button></body></html>"""

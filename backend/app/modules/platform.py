@@ -12,11 +12,11 @@ from app.core.codes import ensure_code_free
 from app.core.audit import audit
 from app.core.db import get_db, utcnow
 from app.core.deps import require_platform_admin
-from app.core import themes
+from app.core import brand, themes
 from app.core.entitlements import effective_limits, enabled_features, usage
 from app.core.errors import bad_request, not_found
 from app.models import (
-    AuditLog, Branch, Feature, Member, Organization, OrgFeatureOverride, OrgStatus, OrgUser, Plan, PlanFeature,
+    AuditLog, Branch, Feature, GymBanner, Member, Organization, OrgFeatureOverride, OrgStatus, OrgUser, Plan, PlanFeature,
     SaasInvoice, StaffRole, User,
 )
 from app.modules.onboarding import SignupIn, create_organization
@@ -233,6 +233,7 @@ def tenant_detail(org_id: int, db: Session = Depends(get_db)):
                   for ou in db.scalars(select(OrgUser).where(OrgUser.org_id == org.id).order_by(OrgUser.id))],
         "setup": _setup(db, org),
         "theme": themes.admin_view(db, org),
+        "white_label": _white_label_view(db, org),
         "invoices": [{"id": i.id, "kind": i.kind, "amount": i.amount, "period_start": i.period_start,
                       "period_end": i.period_end, "credits": i.credits, "status": i.status, "paid_at": i.paid_at}
                      for i in invoices],
@@ -276,8 +277,46 @@ def toggle_feature(org_id: int, key: str, body: FeatureToggleIn, admin: User = D
     audit(db, "tenant.feature_override", user_id=admin.id, org_id=org.id, entity="feature", entity_id=key,
           enabled=body.enabled)
     db.commit()
+    if key == brand.FEATURE:  # the gym's own domain starts or stops working at once
+        from app.core.cors import clear_cache
+        clear_cache()
     db.refresh(org)
     return {"features_enabled": sorted(enabled_features(db, org))}
+
+
+def _white_label_view(db: Session, org: Organization) -> dict:
+    feats = enabled_features(db, org)
+    b = brand.stored(org)
+    return {"feature_on": brand.is_on(feats), "in_plan": any(f.feature_key == brand.FEATURE for f in org.plan.features),
+            "custom_domain": org.custom_domain, "profile": brand.profile(db, org, feats),
+            "has_logo": bool(b.get("logo")), "has_cover": bool(b.get("cover")), "photos": len(b.get("photos") or []),
+            "banners": db.scalar(select(func.count()).select_from(GymBanner).where(GymBanner.org_id == org.id)) or 0}
+
+
+class WhiteLabelAdminIn(BaseModel):
+    custom_domain: str | None = Field(None, max_length=253, description="e.g. app.powerfitgym.in; blank removes it")
+
+
+@router.put("/tenants/{org_id}/white-label")
+def set_white_label(org_id: int, body: WhiteLabelAdminIn, admin: User = Depends(require_platform_admin),
+                    db: Session = Depends(get_db)):
+    """Manima sets the gym's own web address (custom domain). The feature itself is switched on in Features."""
+    org = _org(db, org_id)
+    domain = brand.normalize_domain(body.custom_domain or "") or None
+    if domain:
+        problem = brand.domain_problem(domain)
+        if problem:
+            raise bad_request(problem)
+        if db.scalar(select(Organization.id).where(Organization.custom_domain == domain, Organization.id != org.id)):
+            raise bad_request("Another gym already uses this address")
+    old = org.custom_domain
+    org.custom_domain = domain
+    audit(db, "tenant.custom_domain", user_id=admin.id, org_id=org.id, entity="organization", entity_id=org.id,
+          old=old, new=domain)
+    db.commit()
+    from app.core.cors import clear_cache
+    clear_cache()
+    return _white_label_view(db, org)
 
 
 @router.put("/tenants/{org_id}/theme")

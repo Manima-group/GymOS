@@ -1,12 +1,12 @@
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from app.core import hardening
 from app.core.config import get_settings
+from app.core.cors import GymDomainCORS
 from app.core.db import engine
 from app.modules import (
     attendance, auth, billing, branches, checkin_review, desk_tools, finance, insights, members, member_app, membership_tools, staff_tools, leads_board, growth, onboarding, online_payments, platform,
-    platform_integrations, pos, programs, reports, setup, workouts,
+    platform_integrations, pos, programs, reports, setup, white_label, workouts,
 )
 
 settings = get_settings()
@@ -25,16 +25,19 @@ app = FastAPI(title="Gym-OS API", version="0.1.0",
               redoc_url=None if settings.is_prod else "/redoc",
               openapi_url=None if settings.is_prod else "/openapi.json")
 hardening.install(app)
-# Only our own web app may call the API from a browser. Auth is a Bearer token (not cookies), so no credentials.
-app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+# Only our own web app may call the API from a browser (plus the white-label gyms' own domains, see
+# core/cors.py). Auth is a Bearer token (not cookies), so no credentials.
+app.add_middleware(GymDomainCORS, allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
                    allow_credentials=False, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type", "X-Org-Id"], max_age=600)
 
 API = "/api/v1"
 for m in (auth, onboarding, platform, platform_integrations, branches, members, billing, attendance, reports, setup,
-          online_payments, desk_tools, finance, programs, workouts, pos, checkin_review, membership_tools, insights, member_app, staff_tools, leads_board, growth):
+          online_payments, desk_tools, finance, programs, workouts, pos, checkin_review, membership_tools, insights, member_app, staff_tools, leads_board, growth,
+          white_label):
     app.include_router(m.router, prefix=API)
 app.include_router(leads_board.public, prefix=API)
+app.include_router(white_label.public, prefix=API)
 
 
 @app.get("/health")

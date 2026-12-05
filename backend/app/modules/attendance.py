@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core import brand
 from app.core import checkin, engage, ratelimit, themes
 from app.core.insights import local_today
 from app.core.codes import member_display_id
@@ -316,7 +317,7 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
         visits = db.scalars(select(Attendance.check_in_at).where(Attendance.member_id == m.id)
                             .order_by(Attendance.check_in_at.desc()).limit(30))
         out.append({
-            "member_id": m.id, "member_code": m.member_code, "gym": org.name, "org_id": org.id,
+            "member_id": m.id, "member_code": m.member_code, "member_name": m.full_name, "gym": org.name, "org_id": org.id,
             "gym_code": org.gym_code, "member_display_id": member_display_id(org.gym_code, m.member_code),
             "home_branch": {"name": branch.name, "area": branch.area, "code": branch.code},
             "subscription": sub_out(sub),
@@ -326,5 +327,7 @@ def my_gyms(user: User = Depends(get_current_user), db: Session = Depends(get_db
                           "refunded_amount": p.refunded_amount} for p in pays],
             "recent_visits": list(visits),
             "theme": themes.effective(db, org, feats),
+            # white-label gyms: logo, cover, banners, photos, hours and contact for the member home
+            "brand": brand.member_view(db, org, feats),
         })
     return out
