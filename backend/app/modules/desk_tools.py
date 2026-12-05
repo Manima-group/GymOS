@@ -89,7 +89,7 @@ def import_template(ctx: TenantContext = Depends(require("members.write", "membe
     buf = io.BytesIO()
     wb.save(buf)
     return Response(buf.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": 'attachment; filename="gymos-members-template.xlsx"'})
+                    headers={"Content-Disposition": 'attachment; filename="gymozo-members-template.xlsx"'})
 
 
 MAX_COLUMNS = 30

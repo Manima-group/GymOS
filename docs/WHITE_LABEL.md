@@ -8,16 +8,16 @@ plan later, is Manima's decision; nothing in the app sets a price.
 
 | Where | Normal gym | White-label gym |
 |---|---|---|
-| Staff login `/g/CODE` (and `/login` once the code is known) | Gym-OS layout with the gym name | Full screen: gym cover photo, big logo, name, tagline, welcome line, gym colours. No Gym-OS, no "start free trial" |
-| Member app `/m/CODE` (and `/me`) | Gym-OS logo | Gym logo and name, greeting, rotating banners, photos, opening hours, contact buttons (WhatsApp, call, directions, Instagram, website) |
-| Staff menu | Gym-OS logo, "Powered by Manima" | Gym logo and app name; tab title and icon are the gym's |
+| Staff login `/g/CODE` (and `/login` once the code is known) | Gymozo layout with the gym name | Full screen: gym cover photo, big logo, name, tagline, welcome line, gym colours. No Gymozo, no "start free trial" |
+| Member app `/m/CODE` (and `/me`) | Gymozo logo | Gym logo and name, greeting, rotating banners, photos, opening hours, contact buttons (WhatsApp, call, directions, Instagram, website) |
+| Staff menu | Gymozo logo, "Powered by Manima" | Gym logo and app name; tab title and icon are the gym's |
 | Colours | Theme (or the custom-themes add-on) | The owner's brand colours win over themes |
-| Phone home screen | Gym-OS | Gym's icon (made from the logo) and name; `/m/CODE` for members, `/g/CODE` for staff |
-| Receipts, tax invoices, shop bills | "Powered by Gym-OS" | Gym logo on top, no Gym-OS line |
-| QR poster | "Powered by Gym-OS • Manima AI Tech Solutions" | Gym logo, no footer |
-| QR check-in page, website enquiry form | "Powered by Gym-OS" | Nothing from us |
-| Emails to members | From "Gym-OS" | From the gym's name, replies go to the gym's email |
-| OTP / password-reset email text and logs | "Your Gym-OS login OTP" | "Your <gym name> login OTP" (member of that gym, or staff of only that gym) |
+| Phone home screen | Gymozo | Gym's icon (made from the logo) and name; `/m/CODE` for members, `/g/CODE` for staff |
+| Receipts, tax invoices, shop bills | "Powered by Gymozo" | Gym logo on top, no Gymozo line |
+| QR poster | "Powered by Gymozo • Manima AI Tech Solutions" | Gym logo, no footer |
+| QR check-in page, website enquiry form | "Powered by Gymozo" | Nothing from us |
+| Emails to members | From "Gymozo" | From the gym's name, replies go to the gym's email |
+| OTP / password-reset email text and logs | "Your Gymozo login OTP" | "Your <gym name> login OTP" (member of that gym, or staff of only that gym) |
 
 The owner (and managers, read-only) edit everything in **Your gym → Your gym's app**: logo, cover photo, app name, short
 name under the icon, tagline, welcome line, two colours, up to 8 photos, opening hours, contact, and up to 12 banners
@@ -33,7 +33,7 @@ one-year cache: a changed image gets a new link. Two square app icons (192 and 5
 ## SMS and WhatsApp wording (important)
 
 SMS (DLT) and WhatsApp templates are approved with fixed wording, so the gym's name can't be inserted into them, and
-Gym-OS never sends a `brand` variable to MSG91 or Meta. To keep these messages free of our name, register the login and
+Gymozo never sends a `brand` variable to MSG91 or Meta. To keep these messages free of our name, register the login and
 reset templates with neutral wording, e.g. *"123456 is your login code. It is valid for 5 minutes."* WhatsApp
 authentication templates already use Meta's fixed wording. The SMS sender ID and WhatsApp number stay Manima's unless a
 gym registers its own (not built).

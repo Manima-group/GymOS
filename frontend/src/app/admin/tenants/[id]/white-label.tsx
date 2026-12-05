@@ -41,7 +41,7 @@ export function WhiteLabelTab({ id, wl, onSaved }: { id: number; wl: WhiteLabelA
   return (
     <div className="space-y-6">
       {wl.feature_on
-        ? <Callout tone="success" title="This gym has its own app">Members and staff see the gym&apos;s brand. Gym-OS and Manima don&apos;t appear on its login pages, member app, receipts, QR posters or messages.</Callout>
+        ? <Callout tone="success" title="This gym has its own app">Members and staff see the gym&apos;s brand. Gymozo and Manima don&apos;t appear on its login pages, member app, receipts, QR posters or messages.</Callout>
         : <Callout tone="info" title="White-label is off for this gym">Turn it on to let the owner add a logo, cover photo, colours and banners. It&apos;s an add-on: no plan includes it by default.</Callout>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

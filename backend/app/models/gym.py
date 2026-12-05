@@ -365,7 +365,7 @@ class ReferralReward(Base):
 
 class OnlinePaymentLink(Base, TimestampMixin):
     """A Razorpay payment link. purpose=member: a member paying the gym (gym's own Razorpay account).
-    purpose=saas: a gym paying Manima for its Gym-OS subscription (Manima's Razorpay account)."""
+    purpose=saas: a gym paying Manima for its Gymozo subscription (Manima's Razorpay account)."""
     __tablename__ = "online_payment_links"
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)

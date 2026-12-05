@@ -583,7 +583,7 @@ export function SupportTab({ x }: Ctx) {
     <div className="grid gap-6 lg:grid-cols-3">
       <Panel className="lg:col-span-2" title="Open this gym's app as Manima support">
         <div className="space-y-4 text-sm text-slate-600">
-          <p>You will see Gym-OS exactly as <b>{x.owner?.name ?? "the owner"}</b> sees it, with owner-level access. Use this to help them with setup, fix a mistake, or check a problem they reported.</p>
+          <p>You will see Gymozo exactly as <b>{x.owner?.name ?? "the owner"}</b> sees it, with owner-level access. Use this to help them with setup, fix a mistake, or check a problem they reported.</p>
           <ul className="space-y-2">
             {[
               [ShieldCheck, "Every visit and every change is recorded in the Activity log."],

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import { GymozoMark, Wordmark } from "@/components/brand";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { Building2, Dumbbell, History, LayoutDashboard, Layers, LogOut, Menu, Plug, Search, ShieldCheck, ToggleRight, X } from "lucide-react";
+import { Building2, History, LayoutDashboard, Layers, LogOut, Menu, Plug, Search, ShieldCheck, ToggleRight, X } from "lucide-react";
 import { cx } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { Avatar, FeedbackProvider } from "./kit";
@@ -10,7 +11,7 @@ import { Avatar, FeedbackProvider } from "./kit";
 type Item = { href: string; label: string; hint: string; icon: ComponentType<{ className?: string }> };
 const NAV: Item[] = [
   { href: "/admin", label: "Home", hint: "Money, alerts and what needs you today", icon: LayoutDashboard },
-  { href: "/admin/tenants", label: "Gyms", hint: "Every gym using Gym-OS", icon: Building2 },
+  { href: "/admin/tenants", label: "Gyms", hint: "Every gym using Gymozo", icon: Building2 },
   { href: "/admin/plans", label: "Plans & prices", hint: "Basic, Plus, Premium", icon: Layers },
   { href: "/admin/features", label: "Features for everyone", hint: "Switch a feature off for all gyms", icon: ToggleRight },
   { href: "/admin/integrations", label: "Integrations", hint: "SMS, WhatsApp, email and Razorpay status", icon: Plug },
@@ -43,11 +44,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const sidebar = (
     <nav className="flex h-full flex-col px-3 py-5">
       <Link href="/admin" className="mb-8 flex items-center gap-3 px-3">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-amber-400 shadow-[0_6px_16px_-6px_rgba(249,115,22,.8)]">
-          <Dumbbell className="h-5 w-5 text-white" />
-        </span>
+        <GymozoMark tone="light" className="h-9 w-9" />
         <span>
-          <span className="block text-[15px] font-extrabold tracking-tight text-white">Gym-OS</span>
+          <span className="block text-[15px] font-extrabold tracking-tight text-white"><Wordmark tone="light" /></span>
           <span className="block text-xs font-medium text-slate-400">Manima control room</span>
         </span>
       </Link>

@@ -97,7 +97,7 @@ function LastWeek() {
         <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Sent to you every Monday</div>
         <div className="rounded-3xl bg-[#e7ddd3] p-4">
           <div className="ml-auto max-w-[300px] rounded-2xl rounded-tr-sm bg-[#d9fdd3] p-3 text-sm leading-relaxed text-slate-800 shadow-sm">
-            <b>Gym-OS weekly report</b><br />{x.text}
+            <b>Gymozo weekly report</b><br />{x.text}
             <div className="mt-1 text-right text-[10px] text-slate-500">Mon 9:00 AM ✓✓</div>
           </div>
         </div>

@@ -5,7 +5,7 @@ import "./admin.css";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], display: "swap", weight: ["400", "500", "600", "700", "800"] });
 
-export const metadata = { title: "Manima control room · Gym-OS" };
+export const metadata = { title: "Manima control room · Gymozo" };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (

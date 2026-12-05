@@ -5,7 +5,7 @@ import { GymMark } from "./id-card";
 import type { GymBrand } from "@/lib/brand";
 
 /**
- * Login layout for a white-label gym: the gym's cover photo, a big logo and its name, and nothing from Gym-OS.
+ * Login layout for a white-label gym: the gym's cover photo, a big logo and its name, and nothing from Gymozo.
  * Desktop: photo panel on the left, form on the right. Phone: photo on top with the logo overlapping it.
  */
 export function BrandedAuthLayout({ brand, eyebrow, children, footer }: { brand: GymBrand; eyebrow: string; children: ReactNode; footer?: ReactNode }) {

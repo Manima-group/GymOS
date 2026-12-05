@@ -4,7 +4,7 @@ Member payments (feature `online_payments`, OFF by default): the gym connects it
 (keys stored encrypted). Staff or the member create a payment link for the membership due; Razorpay's
 webhook records the payment with a normal invoice number and receipt.
 
-Gym-OS subscription payments (SaaS): owners pay Manima online with Manima's Razorpay keys from env.
+Gymozo subscription payments (SaaS): owners pay Manima online with Manima's Razorpay keys from env.
 Works even while the gym is suspended so they can reactivate themselves.
 """
 import json
@@ -242,7 +242,7 @@ def member_pay(sub_id: int, user: User = Depends(get_current_user), db: Session 
     return link_out(link)
 
 
-# ---------------- gym owner: pay Gym-OS subscription ----------------
+# ---------------- gym owner: pay Gymozo subscription ----------------
 def owner_org(x_org_id: int = Header(..., alias="X-Org-Id"), user: User = Depends(get_current_user),
               db: Session = Depends(get_db)) -> tuple[Organization, User]:
     """Owner of the org, allowed even when the org is suspended (so they can pay to reactivate)."""
@@ -252,7 +252,7 @@ def owner_org(x_org_id: int = Header(..., alias="X-Org-Id"), user: User = Depend
     ou = db.scalar(select(OrgUser).where(OrgUser.org_id == org.id, OrgUser.user_id == user.id,
                                          OrgUser.is_active.is_(True)))
     if not (ou and ou.role == StaffRole.owner) and not user.is_platform_admin:
-        raise forbidden("Only the gym owner can manage the Gym-OS subscription")
+        raise forbidden("Only the gym owner can manage the Gymozo subscription")
     return org, user
 
 
@@ -291,7 +291,7 @@ def saas_pay_link(body: SaasLinkIn, dep=Depends(owner_org), db: Session = Depend
     unit = "year" if org.billing_cycle == "yearly" else "month"
     try:
         data = razorpay.create_payment_link(
-            keys, amount=amount, description=f"Gym-OS {org.plan.name} for {org.name} - {body.periods} {unit}(s)",
+            keys, amount=amount, description=f"Gymozo {org.plan.name} for {org.name} - {body.periods} {unit}(s)",
             reference_id=f"saas{org.id}-{int(time.time())}",
             customer={"name": org.name, "contact": f"+91{org.phone}" if org.phone else None, "email": org.email},
             notes={"org_id": str(org.id), "purpose": "saas", "periods": str(body.periods)},

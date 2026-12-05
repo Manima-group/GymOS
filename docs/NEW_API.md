@@ -26,7 +26,7 @@ Payments now include `status` (paid/refunded/void), `refunded_amount`, `net_amou
 | POST | /payment-links/{id}/cancel | | |
 | POST | /me/subscriptions/{id}/pay | | member app "Pay now" → `short_url` |
 
-## Gym-OS subscription (owner; works while suspended)
+## Gymozo subscription (owner; works while suspended)
 | GET | /billing/saas | | plan, status, amount per period, `pay_online_available`, invoices |
 | POST | /billing/saas/pay-link | periods | returns `short_url` to open |
 

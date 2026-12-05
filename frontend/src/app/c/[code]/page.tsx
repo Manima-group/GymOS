@@ -131,7 +131,7 @@ function CheckIn() {
         {loggedIn && step !== "login" && (
           <p className="mt-4 text-center text-xs text-slate-400">Not you? <button className="underline" onClick={() => { auth.clear(); setLoggedIn(false); }}>Log out</button></p>
         )}
-        {!g.branding.white_label && <p className="mt-8 text-center text-xs text-slate-400">Powered by Gym-OS</p>}
+        {!g.branding.white_label && <p className="mt-8 text-center text-xs text-slate-400">Powered by Gymozo</p>}
       </div>
     </div>
   );

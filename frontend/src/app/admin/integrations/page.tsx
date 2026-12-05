@@ -11,7 +11,7 @@ const CARDS: { key: string; title: string; what: string; icon: typeof Mail }[] =
   { key: "email", title: "Email", what: "Membership reminders and receipts by email. Free for gyms.", icon: Mail },
   { key: "sms", title: "SMS (MSG91)", what: "Login OTPs and SMS reminders. Each SMS uses 1 message credit.", icon: MessageSquare },
   { key: "whatsapp", title: "WhatsApp (Meta Cloud API)", what: "WhatsApp reminders. Each message uses 1 credit.", icon: MessageCircle },
-  { key: "razorpay_saas", title: "Razorpay for Gym-OS subscriptions", what: "Lets gyms pay Manima online; payments are recorded automatically.", icon: Wallet },
+  { key: "razorpay_saas", title: "Razorpay for Gymozo subscriptions", what: "Lets gyms pay Manima online; payments are recorded automatically.", icon: Wallet },
   { key: "gym_secrets", title: "Gyms' own Razorpay", what: "Lets each gym connect its own Razorpay so members pay online.", icon: ShieldCheck },
   { key: "row_level_security", title: "Database lock (row-level security)", what: "A second wall inside Postgres: during a gym's request the database only shows that gym's rows.", icon: ShieldCheck },
   { key: "error_tracking", title: "Error tracking (Sentry)", what: "Every server error is reported with its reference number so it can be fixed quickly.", icon: ShieldCheck },
@@ -23,7 +23,7 @@ export default function Integrations() {
   if (d.loading && !d.data) return <PageSkeleton />;
   return (
     <>
-      <PageTitle title="Integrations" subtitle="Outside services Gym-OS connects to. Keys are set on the server, never shown here. Every integration feature is off for gyms by default; switch it on per gym in that gym's Features tab." />
+      <PageTitle title="Integrations" subtitle="Outside services Gymozo connects to. Keys are set on the server, never shown here. Every integration feature is off for gyms by default; switch it on per gym in that gym's Features tab." />
       {d.error ? (
         <Panel><EmptyState icon={<Plug className="h-6 w-6" />} title="Integration status isn't available on this server yet" text="Deploy the latest backend to see which services are connected." /></Panel>
       ) : (

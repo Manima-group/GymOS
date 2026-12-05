@@ -1,6 +1,6 @@
 "use client";
 /**
- * Gym-OS design system. Every screen (gym app, member app, admin console) builds from these pieces,
+ * Gymozo design system. Every screen (gym app, member app, admin console) builds from these pieces,
  * so buttons, inputs, cards and dialogs look and behave the same everywhere.
  */
 import { AnimatePresence, motion } from "framer-motion";

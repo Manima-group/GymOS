@@ -44,7 +44,7 @@ export default function AdminHome() {
         title={`${greeting()}, ${me?.full_name?.split(" ")[0] ?? "there"}`}
         subtitle={urgent
           ? `${urgent} gym${urgent > 1 ? "s need" : " needs"} your attention today. Everything else is below.`
-          : "All gyms are in good shape. Here is how Gym-OS is doing."}
+          : "All gyms are in good shape. Here is how Gymozo is doing."}
         action={<Link href="/admin/tenants?new=1"><Btn><Building2 className="h-4 w-4" />Add a gym</Btn></Link>}
       />
 
@@ -58,7 +58,7 @@ export default function AdminHome() {
           help="Gyms on a paid plan right now, including ones whose payment is a few days late."
           sub={<>{s.trial ?? 0} more on free trial</>} />
         <Kpi label="Gym members" value={x.members_total} accent="violet" icon={<Users className="h-4 w-4" />}
-          help="Total people that all gyms manage in Gym-OS." sub={<>across {x.tenants_total} gyms</>} />
+          help="Total people that all gyms manage in Gymozo." sub={<>across {x.tenants_total} gyms</>} />
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-3">
@@ -119,7 +119,7 @@ export default function AdminHome() {
             </ul>
           </Panel>
 
-          <Panel className="adm-fade-up" title="How a gym moves through Gym-OS">
+          <Panel className="adm-fade-up" title="How a gym moves through Gymozo">
             <ol className="relative space-y-4 pl-6 text-sm before:absolute before:left-[7px] before:top-1 before:h-[calc(100%-8px)] before:w-px before:bg-slate-200">
               {[
                 ["Free trial", "Gym signs up or you add them. They use everything in their plan for free."],

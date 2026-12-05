@@ -1,8 +1,8 @@
 """White-label: the gym's own app (feature `white_label`, OFF by default; Manima switches it on per gym).
 
-With it on, members and staff see the gym's brand instead of Gym-OS: its logo, cover photo, colours and name on the
+With it on, members and staff see the gym's brand instead of Gymozo: its logo, cover photo, colours and name on the
 login pages, the member home and the staff menu; rotating banners for offers and events; the gym's photos, opening
-hours and contact buttons; an installable phone app with the gym's icon and name; and no "Powered by Gym-OS" on
+hours and contact buttons; an installable phone app with the gym's icon and name; and no "Powered by Gymozo" on
 receipts, invoices, QR posters, emails or messages. Manima can also point the gym's own web address at the app
 (custom_domain, see docs/WHITE_LABEL.md).
 
@@ -27,7 +27,7 @@ from app.core.errors import bad_request
 from app.models import BrandAsset, GymBanner, Organization
 
 FEATURE = "white_label"
-PLATFORM = "Gym-OS"
+PLATFORM = "Gymozo"
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 MAX_UPLOAD = 5 * 1024 * 1024
 MAX_PIXELS = 40_000_000
@@ -134,7 +134,7 @@ def colors(org: Organization) -> dict | None:
 
 
 def platform_name(feats: set[str]) -> str | None:
-    """'Gym-OS', or None when the gym's own brand replaces ours."""
+    """'Gymozo', or None when the gym's own brand replaces ours."""
     return None if is_on(feats) else PLATFORM
 
 

@@ -70,7 +70,7 @@ function Gym() {
               {x.owner && <span>Owner: <b className="font-semibold text-slate-700">{x.owner.name}</b></span>}
               {(x.owner?.phone ?? x.phone) && <a href={`tel:${x.owner?.phone ?? x.phone}`} className="inline-flex items-center gap-1 hover:text-brand-600"><Phone className="h-3.5 w-3.5" />{x.owner?.phone ?? x.phone}</a>}
               {(x.owner?.email ?? x.email) && <a href={`mailto:${x.owner?.email ?? x.email}`} className="inline-flex items-center gap-1 hover:text-brand-600"><Mail className="h-3.5 w-3.5" />{x.owner?.email ?? x.email}</a>}
-              <span>On Gym-OS since {fmtDate(x.created_at)}</span>
+              <span>On Gymozo since {fmtDate(x.created_at)}</span>
             </div>
           </div>
         </div>

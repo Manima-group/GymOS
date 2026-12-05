@@ -36,7 +36,7 @@ export function ImportMembers({ open, onClose, onDone }: { open: boolean; onClos
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-slate-50 p-4">
           <FileSpreadsheet className="h-8 w-8 text-emerald-600" />
           <div className="min-w-0 flex-1 text-sm"><div className="font-semibold">Step 1: Get the template</div><div className="text-slate-500">Name and phone are required. Plan, start date and amount paid are optional.</div></div>
-          <Button size="sm" variant="secondary" onClick={() => openAuthed("/members/import/template.xlsx", "gym-os-members-template.xlsx")}><Download className="h-4 w-4" />Template</Button>
+          <Button size="sm" variant="secondary" onClick={() => openAuthed("/members/import/template.xlsx", "gymozo-members-template.xlsx")}><Download className="h-4 w-4" />Template</Button>
         </div>
         <button type="button" onClick={() => ref.current?.click()}
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}

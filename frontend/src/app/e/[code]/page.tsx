@@ -92,7 +92,7 @@ function EnquiryForm() {
             </motion.form>
           )}
         </AnimatePresence>
-        {!g.white_label && <p className="mt-8 text-center text-xs text-slate-400">Powered by GYM OS</p>}
+        {!g.white_label && <p className="mt-8 text-center text-xs text-slate-400">Powered by Gymozo</p>}
       </div>
     </div>
   );

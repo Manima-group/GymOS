@@ -1,4 +1,4 @@
-# Gym-OS — multi-tenant gym management SaaS
+# Gymozo — multi-tenant gym management SaaS
 
 Powered by **Manima AI Tech Solutions**. FastAPI + PostgreSQL backend, Next.js frontend, one Docker Compose stack.
 

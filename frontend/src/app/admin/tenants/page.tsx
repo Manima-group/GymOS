@@ -48,7 +48,7 @@ function Tenants() {
 
   return (
     <>
-      <PageTitle title="Gyms" subtitle="Every gym that uses Gym-OS. Click a gym to see everything about it and make changes."
+      <PageTitle title="Gyms" subtitle="Every gym that uses Gymozo. Click a gym to see everything about it and make changes."
         action={<Btn onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add a gym</Btn>} />
 
       <div className="adm-fade-up mb-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">

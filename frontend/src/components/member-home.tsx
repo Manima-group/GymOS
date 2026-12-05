@@ -30,7 +30,7 @@ type Gym = { member_id: number; member_code: string; member_name?: string; membe
 
 /**
  * The member app. /me shows every gym the member belongs to; /m/CODE is one gym's own app: for a white-label gym
- * it carries that gym's logo, cover, banners, photos, hours and contact, and nothing from Gym-OS.
+ * it carries that gym's logo, cover, banners, photos, hours and contact, and nothing from Gymozo.
  */
 export function MemberHome({ gymCode }: { gymCode?: string }) {
   const [authed, setAuthed] = useState<boolean | null>(null);

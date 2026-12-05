@@ -43,13 +43,14 @@ export async function gymManifest(code: string, kind: "staff" | "member"): Promi
   if (!g) return new Response("Not found", { status: 404 });
   const wl = g.white_label;
   const start = `/${kind === "staff" ? "g" : "m"}/${g.gym_code}`;
-  const name = wl ? (kind === "staff" ? `${g.app_name} Staff` : g.app_name) : `${g.name} · Gym-OS`;
+  const name = wl ? (kind === "staff" ? `${g.app_name} Staff` : g.app_name) : `${g.name} · Gymozo`;
   const icons = wl && g.icon_url && g.icon192_url
     ? [{ src: g.icon192_url, sizes: "192x192", type: "image/png", purpose: "any" }, { src: g.icon_url, sizes: "512x512", type: "image/png", purpose: "any" },
       { src: g.icon_url, sizes: "512x512", type: "image/png", purpose: "maskable" }]
-    : [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }];
+    : [{ src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }];
   const manifest = {
-    id: start, name, short_name: wl ? (g.short_name ?? g.app_name).slice(0, 14) : "Gym-OS",
+    id: start, name, short_name: wl ? (g.short_name ?? g.app_name).slice(0, 14) : "Gymozo",
     description: wl ? (g.tagline ?? `${g.app_name} app`) : "Check in, track your membership and payments.",
     // scope "/" so check-in (/c/...) and the staff app (/app) stay inside the installed app
     start_url: start, scope: "/", display: "standalone",

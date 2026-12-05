@@ -1,6 +1,6 @@
 # Going live securely
 
-A checklist for putting Gym-OS on a server. Everything here is free except the server itself
+A checklist for putting Gymozo on a server. Everything here is free except the server itself
 (and, optionally, a managed database). Do it in order; each step takes minutes.
 
 ## 1. Server and firewall

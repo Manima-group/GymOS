@@ -1,6 +1,6 @@
 "use client";
 /**
- * White-label (feature white_label): the gym's own brand replaces Gym-OS for its members and staff.
+ * White-label (feature white_label): the gym's own brand replaces Gymozo for its members and staff.
  * The backend decides what is shown (app/core/brand.py); this file holds the types and small browser helpers.
  */
 import { useEffect, useState } from "react";

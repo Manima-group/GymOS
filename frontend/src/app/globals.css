@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Gym-OS design tokens. Shared by the gym app, member app and the Manima admin console.
+ * Gymozo design tokens. Shared by the gym app, member app and the Manima admin console.
  * Fonts come from app/layout.tsx (next/font): --font-jakarta (UI) and --font-display (headings).
  */
 @theme {

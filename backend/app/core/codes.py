@@ -15,7 +15,7 @@ GYM_CODE_RULES = "Use 4 to 12 letters or digits, starting with a letter (for exa
 
 # Codes that would look official or collide with app routes/subdomains later.
 RESERVED_GYM_CODES = {
-    "ADMIN", "ADMINS", "MANIMA", "GYMOS", "SUPPORT", "HELP", "LOGIN", "SIGNUP", "LOGOUT", "SYSTEM", "ROOT", "STAFF",
+    "ADMIN", "ADMINS", "MANIMA", "GYMOS", "GYMOZO", "SUPPORT", "HELP", "LOGIN", "SIGNUP", "LOGOUT", "SYSTEM", "ROOT", "STAFF",
     "MEMBER", "MEMBERS", "OWNER", "API", "APP", "WWW", "MAIL", "TEST", "DEMO", "BILLING", "STATUS", "SECURITY",
     "PLATFORM", "NULL", "NONE", "UNDEFINED",
 }
