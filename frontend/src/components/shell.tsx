@@ -142,7 +142,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-xl lg:hidden">
         <button aria-label="Menu" onClick={() => setOpen(!open)} className="rounded-xl p-1.5 hover:bg-slate-100">{open ? <X /> : <Menu />}</button>
         {brand && <GymMark name={brand.app_name} logoUrl={brand.logo_url} color={brand.accent} className="h-8 w-8 rounded-lg text-sm" />}
-        <span className="flex-1 truncate font-display font-bold">{brand?.app_name ?? org?.name ?? "Gym-OS"}</span>
+        <span className="flex-1 truncate font-display font-bold">{brand?.app_name ?? org?.name ?? "Gymozo"}</span>
         {notLive && <Link href="/app/setup" className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700"><Rocket className="h-3.5 w-3.5" />Setup {setup?.done}/{setup?.total}</Link>}
       </header>
       {org && me && (

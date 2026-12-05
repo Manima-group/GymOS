@@ -120,7 +120,7 @@ export function Scorecard() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">Counted from what each person did in GYM OS. Use it to thank people and to coach, not to punish.</p>
+        <p className="text-sm text-slate-500">Counted from what each person did in Gymozo. Use it to thank people and to coach, not to punish.</p>
         <div className="inline-flex rounded-xl bg-white p-1 shadow-soft ring-1 ring-slate-200/70">
           {PERIODS.map((d) => (
             <button key={d} onClick={() => setDays(d)} className={cx("rounded-lg px-3 py-1.5 text-sm font-semibold transition",

@@ -228,7 +228,7 @@ def _sheet(title: str, header: list[str], rows: list[list], filename: str) -> Re
 @router.get("/leads/import/template.xlsx")
 def lead_template(ctx: TenantContext = Depends(require("leads.write", "leads_pro"))):
     return _sheet("Enquiries", [h + (" *" if req else "") for h, _, req, _ in LEAD_COLUMNS],
-                  [[ex for *_, ex in LEAD_COLUMNS]], "gymos-enquiries-template.xlsx")
+                  [[ex for *_, ex in LEAD_COLUMNS]], "gymozo-enquiries-template.xlsx")
 
 
 @router.post("/leads/import")

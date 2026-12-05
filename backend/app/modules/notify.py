@@ -50,15 +50,15 @@ TEMPLATES = {
     "welcome": "Welcome to {gym}, {name}! Show your QR at the desk or scan the poster to check in. See you at the gym 💪",
     "referral_reward": "Hi {name}, your friend {friend} just joined {gym}! We've added {days} free days to your "
                        "membership. Thank you for spreading the word 🙌",
-    "saas_renewal_due": "Your Gym-OS {plan} subscription for {gym} renews on {date}. Amount ₹{amount}.",
-    "saas_suspended": "Your Gym-OS subscription for {gym} is suspended due to non-payment. Renew to restore access.",
+    "saas_renewal_due": "Your Gymozo {plan} subscription for {gym} renews on {date}. Amount ₹{amount}.",
+    "saas_suspended": "Your Gymozo subscription for {gym} is suspended due to non-payment. Renew to restore access.",
 }
 
 
 def render(template: str, payload: dict) -> str:
     try:
-        # {brand} is the gym's name for a white-label gym (see core/brand.py), otherwise Gym-OS
-        return TEMPLATES[template].format(**{"brand": "Gym-OS", **payload})
+        # {brand} is the gym's name for a white-label gym (see core/brand.py), otherwise Gymozo
+        return TEMPLATES[template].format(**{"brand": "Gymozo", **payload})
     except (KeyError, IndexError):
         return f"[{template}] {payload}"
 
@@ -89,7 +89,7 @@ def _send_email(to: str, text: str, subject: str, sender_name: str | None = None
 
 
 def send_now(channel: str, recipient: str, template: str, payload: dict, sender: tuple[str, str | None] | None = None) -> None:
-    """sender: (name, reply-to address) for emails from a white-label gym, so they come from the gym, not Gym-OS."""
+    """sender: (name, reply-to address) for emails from a white-label gym, so they come from the gym, not Gymozo."""
     s = get_settings()
     text = render(template, payload)
     provider = {"email": s.email_provider, "sms": s.sms_provider, "whatsapp": s.whatsapp_provider}.get(channel, "log")

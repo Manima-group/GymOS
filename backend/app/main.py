@@ -18,7 +18,7 @@ if settings.sentry_dsn:  # error tracking (optional): pip install sentry-sdk and
     except ImportError:
         import logging
         logging.getLogger("gymos").warning("SENTRY_DSN is set but sentry-sdk isn't installed")
-app = FastAPI(title="Gym-OS API", version="0.1.0",
+app = FastAPI(title="Gymozo API", version="0.1.0",
               description="Multi-tenant gym management SaaS — powered by Manima AI Tech Solutions",
               # production: no interactive docs and no public API schema (they map every endpoint for attackers)
               docs_url=None if settings.is_prod else "/docs",

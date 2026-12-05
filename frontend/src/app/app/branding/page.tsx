@@ -38,7 +38,7 @@ export default function BrandingPage() {
       <div className="rounded-3xl bg-gradient-to-br from-brand-50 to-white p-10 text-center ring-1 ring-brand-100">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-white text-brand-600 shadow-soft"><Sparkles className="h-7 w-7" /></span>
         <h2 className="mt-4 text-lg font-bold text-slate-900">Make the app your own</h2>
-        <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600">Your logo and colours on your own login pages, offer banners on the member home, an app icon with your gym&apos;s name on members&apos; phones, and no Gym-OS branding anywhere. Ask Manima at business@manima.co.in to switch it on.</p>
+        <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600">Your logo and colours on your own login pages, offer banners on the member home, an app icon with your gym&apos;s name on members&apos; phones, and no Gymozo branding anywhere. Ask Manima at business@manima.co.in to switch it on.</p>
       </div>
     </>
   );
@@ -58,7 +58,7 @@ export default function BrandingPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Your gym" title="Your gym's own app" subtitle="Your name, logo and colours on every screen your members and staff see. No Gym-OS branding."
+      <PageHeader eyebrow="Your gym" title="Your gym's own app" subtitle="Your name, logo and colours on every screen your members and staff see. No Gymozo branding."
         action={owner && <Button onClick={save} loading={busy} disabled={!dirty}>{dirty ? "Save changes" : <><Check className="h-4 w-4" />Saved</>}</Button>} />
       {!owner && <p className="mb-6 rounded-2xl bg-amber-50 p-3.5 text-sm text-amber-900 ring-1 ring-amber-200">Only the gym owner can change these.</p>}
       <ErrorBox error={error} />

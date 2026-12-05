@@ -1,4 +1,4 @@
-# HTTPS for Gym-OS. Caddy gets and renews free Let's Encrypt certificates automatically.
+# HTTPS for Gymozo. Caddy gets and renews free Let's Encrypt certificates automatically.
 # Set APP_DOMAIN and API_DOMAIN in the .env next to docker-compose.yml and point both DNS records at this server.
 {
 	# White-label gyms' own web addresses (docs/WHITE_LABEL.md): a certificate is fetched on the first visit, but only

@@ -35,7 +35,7 @@ export function AuthLayout({ children, aside }: { children: ReactNode; aside?: R
             </>
           )}
         </div>
-        <div className="relative text-xs text-slate-500">Powered by Manima AI Tech Solutions</div>
+        <div className="relative text-xs text-slate-500">Fresh air for your gym business • Powered by Manima AI Tech Solutions</div>
       </div>
       <div className="bg-grid flex flex-col items-center justify-center p-5 sm:p-10">
         <Logo className="mb-8 lg:hidden" />

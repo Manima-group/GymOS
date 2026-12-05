@@ -18,7 +18,7 @@ export type StaffOrg = {
   branch_code?: string | null;
   /** e.g. POWERFIT-S0003; null for Manima support access. */
   staff_id?: string | null;
-  /** White-label: the gym's own name, logo and colours replace Gym-OS everywhere its staff look. */
+  /** White-label: the gym's own name, logo and colours replace Gymozo everywhere its staff look. */
   white_label?: boolean;
   brand?: GymBrand | null;
   /** Theme to use (the default look unless the gym has the paid custom-themes add-on). */
@@ -100,7 +100,7 @@ export function SessionProvider({ children, require: need }: { children: ReactNo
   if (blocked) return (
     <div className="bg-grid flex h-screen flex-col items-center justify-center gap-3 p-6 text-center">
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-2xl">⏸️</span>
-      <h1 className="text-2xl font-bold">Your Gym-OS access is paused</h1>
+      <h1 className="text-2xl font-bold">Your Gymozo access is paused</h1>
       <p className="max-w-md text-slate-600">{blocked} Contact Manima at business@manima.co.in to renew. Your data is safe.</p>
       <PayToReactivate />
       <button className="text-sm font-semibold text-brand-600" onClick={value.logout}>Log out</button>

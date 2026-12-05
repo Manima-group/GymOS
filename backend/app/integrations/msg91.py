@@ -1,6 +1,6 @@
 """MSG91 SMS via the Flow API (DLT-approved templates).
 
-Each Gym-OS template maps to an MSG91 Flow template id (MSG91_TEMPLATES). Variables are sent both by name
+Each Gymozo template maps to an MSG91 Flow template id (MSG91_TEMPLATES). Variables are sent both by name
 (e.g. `name`, `gym`) and positionally as VAR1, VAR2, ... so either template style works.
 """
 import httpx

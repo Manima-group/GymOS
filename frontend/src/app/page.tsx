@@ -156,7 +156,7 @@ export default async function Home() {
       <footer className="border-t border-slate-100 py-10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 text-sm text-slate-500">
           <Logo />
-          <span>Gym-OS is a product of Manima AI Tech Solutions • business@manima.co.in</span>
+          <span>Gymozo: fresh air for your gym business. A product of Manima AI Tech Solutions • business@manima.co.in</span>
         </div>
       </footer>
     </div>

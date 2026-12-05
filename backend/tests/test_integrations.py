@@ -215,7 +215,7 @@ def test_member_pays_from_app(client, admin, settings, rzp):
     assert stranger.post(f"/me/subscriptions/{sub['id']}/pay").status_code == 404
 
 
-# ---------------- Razorpay: gyms paying Gym-OS ----------------
+# ---------------- Razorpay: gyms paying Gymozo ----------------
 def test_suspended_gym_pays_online_and_reactivates(client, db, settings, rzp):
     owner = signup(client, plan="plus")
     org = db.get(Organization, owner.org_id)

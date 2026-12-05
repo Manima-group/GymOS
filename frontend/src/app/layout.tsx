@@ -7,9 +7,11 @@ const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakart
 const display = Sora({ subsets: ["latin"], variable: "--font-display-face", weight: ["600", "700", "800"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Gym-OS — Gym management made simple",
+  title: "Gymozo — Fresh air for your gym business",
   description: "Members, QR check-in, payments and reminders for gyms. Powered by Manima AI Tech Solutions.",
   manifest: "/manifest.webmanifest",
+  applicationName: "Gymozo",
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#0b1220", width: "device-width", initialScale: 1 };

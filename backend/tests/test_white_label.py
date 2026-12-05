@@ -1,4 +1,4 @@
-"""White-label (opt-in white_label): the gym's own logo, login pages, banners, member home, no Gym-OS branding."""
+"""White-label (opt-in white_label): the gym's own logo, login pages, banners, member home, no Gymozo branding."""
 import io
 import logging
 from datetime import date, timedelta
@@ -58,7 +58,7 @@ def test_off_by_default_in_every_plan(client, admin):
     assert _upload(owner, "logo", _png()).status_code == 402
     gym = client.get(API + f"/public/gym/{ctx['gym_code']}").json()
     assert gym["white_label"] is False and gym["cover_url"] is None
-    # receipts and the QR poster keep "Powered by Gym-OS" for normal gyms
+    # receipts and the QR poster keep "Powered by Gymozo" for normal gyms
     assert admin.get(f"/platform/tenants/{owner.org_id}").json()["white_label"]["feature_on"] is False
 
 
@@ -206,19 +206,19 @@ def test_no_gym_os_branding_on_receipts_posters_and_messages(client, gym, caplog
     sub = gym.post(f"/members/{m['id']}/subscriptions", {"plan_id": plan["id"], "payment": {"amount": 1000}}).json()
     pay = gym.get("/payments").json()["items"][0]
     html = gym.get(f"/payments/{pay['id']}/receipt").text
-    assert "Gym-OS" not in html and "Manima" not in html and 'src="data:image/png;base64,' in html
+    assert "Gymozo" not in html and "Manima" not in html and 'src="data:image/png;base64,' in html
     assert sub
 
     branch = gym.get("/branches").json()[0]
     poster = gym.get(f"/branches/{branch['id']}/qr-poster.png")
     assert poster.status_code == 200
 
-    # OTP for a member of a white-label gym carries the gym's name, not Gym-OS
+    # OTP for a member of a white-label gym carries the gym's name, not Gymozo
     with caplog.at_level(logging.INFO, logger="gymos.notify"):
         client.post(API + "/auth/otp/request", json={"phone": "9811100003", "gym_code": gym.code})
     assert "Your Power Fit login OTP" in caplog.text
     # someone who isn't a member of that gym gets the neutral text
-    assert notify.render("otp", {"code": "123456"}).startswith("Your Gym-OS login OTP")
+    assert notify.render("otp", {"code": "123456"}).startswith("Your Gymozo login OTP")
 
 
 def test_plain_gym_receipt_keeps_powered_by(client):
@@ -227,7 +227,7 @@ def test_plain_gym_receipt_keeps_powered_by(client):
     plan = owner.get("/membership-plans").json()[0]
     owner.post(f"/members/{m['id']}/subscriptions", {"plan_id": plan["id"], "payment": {"amount": 1000}})
     pay = owner.get("/payments").json()["items"][0]
-    assert "Powered by Gym-OS" in owner.get(f"/payments/{pay['id']}/receipt").text
+    assert "Powered by Gymozo" in owner.get(f"/payments/{pay['id']}/receipt").text
 
 
 def test_email_comes_from_the_gym(monkeypatch, gym):

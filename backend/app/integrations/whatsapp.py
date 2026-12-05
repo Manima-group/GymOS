@@ -1,7 +1,7 @@
 """WhatsApp Cloud API (Meta). Business-initiated messages must use approved templates.
 
-WHATSAPP_TEMPLATES maps Gym-OS template names to approved template names. Body parameters are sent in the
-order the placeholders appear in the Gym-OS template text (see notify.TEMPLATES).
+WHATSAPP_TEMPLATES maps Gymozo template names to approved template names. Body parameters are sent in the
+order the placeholders appear in the Gymozo template text (see notify.TEMPLATES).
 """
 import httpx
 

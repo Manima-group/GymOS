@@ -129,7 +129,7 @@ def context(ctx: TenantContext = Depends(get_tenant)):
             "branch_name": branch.name if branch else None, "branch_code": branch.code if branch else None,
             "staff_id": staff_display_id(o.gym_code, ou.staff_code) if ou else None,
             "theme": themes.effective(ctx.db, o, ctx.features),
-            # white-label: the gym's own name, logo and colours replace Gym-OS in the staff app
+            # white-label: the gym's own name, logo and colours replace Gymozo in the staff app
             "white_label": brand.is_on(ctx.features),
             "brand": brand.profile(ctx.db, o, ctx.features) if brand.is_on(ctx.features) else None,
             # what this login may do; the UI hides what it can't (the API checks again on every call)

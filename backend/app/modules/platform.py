@@ -43,7 +43,7 @@ def _attention(org: Organization, use: dict, limits: dict) -> list[dict]:
     today = date.today()
     out: list[dict] = []
     if org.status == OrgStatus.suspended:
-        out.append({"level": "danger", "code": "suspended", "text": "Suspended: the gym cannot use Gym-OS"})
+        out.append({"level": "danger", "code": "suspended", "text": "Suspended: the gym cannot use Gymozo"})
     if org.status == OrgStatus.past_due:
         out.append({"level": "danger", "code": "past_due", "text": "Payment overdue: in grace period, collect payment"})
     if org.status == OrgStatus.trial and org.trial_ends_at:

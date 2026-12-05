@@ -25,7 +25,7 @@ FEATURES: dict[str, tuple[str, str]] = {
     "pos": ("Shop: POS billing & inventory", "premium"),
     "qr_rotating": ("Rotating anti-cheat QR", "premium"),
     "geofence": ("Geofenced check-in", "premium"),
-    "white_label": ("White-label: the gym's own app (logo, banners, branded logins, no Gym-OS branding)", "premium"),
+    "white_label": ("White-label: the gym's own app (logo, banners, branded logins, no Gymozo branding)", "premium"),
     "ai": ("AI features (coming soon)", "ai"),
     "member_import": ("Excel/CSV member import", "core"),
     "upi_qr": ("UPI QR for dues (receipts & desk)", "payments"),
@@ -56,10 +56,10 @@ OPT_IN = ["online_payments", "member_import", "upi_qr", "whatsapp_click_to_chat"
           "message_automation", "bulk_messages", "coupons", "referrals", "white_label"]
 
 WHITE_LABEL_DESCRIPTION = (
-    "Members and staff see the gym's own app, not Gym-OS: the gym's logo, colours, cover photo and welcome line on "
+    "Members and staff see the gym's own app, not Gymozo: the gym's logo, colours, cover photo and welcome line on "
     "its own login pages (/g/GYMCODE for staff, /m/GYMCODE for members), rotating banners for offers and events, "
     "the gym's photos, opening hours, contact and WhatsApp buttons on the member home, an installable phone app "
-    "with the gym's icon and name, and no Gym-OS or Manima branding on receipts, invoices, QR posters, emails and "
+    "with the gym's icon and name, and no Gymozo or Manima branding on receipts, invoices, QR posters, emails and "
     "messages. Manima can also connect the gym's own web address (custom domain).")
 
 FEATURE_DESCRIPTIONS: dict[str, str] = {

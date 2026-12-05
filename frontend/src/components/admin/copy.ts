@@ -4,8 +4,8 @@ export type Tone = "green" | "blue" | "amber" | "red" | "slate" | "orange" | "vi
 
 export const STATUS: Record<string, { label: string; tone: Tone; short: string; long: string }> = {
   trial: {
-    label: "Free trial", tone: "blue", short: "Trying Gym-OS for free",
-    long: "The gym is using Gym-OS for free. When the trial ends without payment, the gym is paused automatically.",
+    label: "Free trial", tone: "blue", short: "Trying Gymozo for free",
+    long: "The gym is using Gymozo for free. When the trial ends without payment, the gym is paused automatically.",
   },
   active: {
     label: "Active", tone: "green", short: "Paid and running",
@@ -17,11 +17,11 @@ export const STATUS: Record<string, { label: string; tone: Tone; short: string; 
   },
   suspended: {
     label: "Paused", tone: "red", short: "Gym cannot use the app",
-    long: "Staff are blocked from Gym-OS until a payment is recorded. Their data is kept safe.",
+    long: "Staff are blocked from Gymozo until a payment is recorded. Their data is kept safe.",
   },
   cancelled: {
-    label: "Cancelled", tone: "slate", short: "Left Gym-OS",
-    long: "The gym has stopped using Gym-OS. Data is kept, and you can reactivate them any time.",
+    label: "Cancelled", tone: "slate", short: "Left Gymozo",
+    long: "The gym has stopped using Gymozo. Data is kept, and you can reactivate them any time.",
   },
 };
 export const STATUS_ORDER = ["trial", "active", "past_due", "suspended", "cancelled"] as const;
@@ -77,7 +77,7 @@ export const FEATURE_HELP: Record<string, string> = {
   pos: "Sell supplements and merchandise with stock tracking.",
   qr_rotating: "The check-in QR changes every few seconds so it cannot be shared by photo.",
   geofence: "Check-in only works when the phone is physically at the gym.",
-  white_label: "The gym's own app: its logo, colours, cover photo, banners and login pages, an installable phone app with its icon, and no Gym-OS branding for its members and staff. Set its own web address in the White-label tab.",
+  white_label: "The gym's own app: its logo, colours, cover photo, banners and login pages, an installable phone app with its icon, and no Gymozo branding for its members and staff. Set its own web address in the White-label tab.",
   ai: "AI helpers for insights and member engagement.",
 };
 
@@ -102,7 +102,7 @@ const FIELD: Record<string, string> = {
 export function auditSentence(a: AuditRow, featureName: (k: string) => string = (k) => k): string {
   const d = a.data ?? {};
   switch (a.action) {
-    case "tenant.create": return "Added the gym to Gym-OS";
+    case "tenant.create": return "Added the gym to Gymozo";
     case "tenant.update": {
       const ch = (d.changes ?? {}) as Record<string, string>;
       const parts = Object.entries(ch).map(([k, v]) =>

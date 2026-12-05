@@ -39,7 +39,7 @@ export default function Audit() {
 
   return (
     <>
-      <PageTitle title="Activity log" subtitle="Every important change in Gym-OS, by the Manima team and by gym staff, in plain words. Newest first." />
+      <PageTitle title="Activity log" subtitle="Every important change in Gymozo, by the Manima team and by gym staff, in plain words. Newest first." />
       <Panel className="adm-fade-up" pad={false}>
         <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
           <div className="relative flex-1">

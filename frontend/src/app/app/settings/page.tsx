@@ -21,7 +21,7 @@ const TABS: { key: string; label: string; icon: ComponentType<{ className?: stri
   { key: "billing", label: "GST & dues", icon: AlarmClock },
   { key: "features", label: "Extra features", icon: Puzzle },
   { key: "appearance", label: "Appearance", icon: Palette },
-  { key: "plan", label: "Your Gym-OS plan", icon: Receipt },
+  { key: "plan", label: "Your Gymozo plan", icon: Receipt },
   { key: "account", label: "Password", icon: KeyRound },
   { key: "log", label: "Messages sent", icon: Bell },
 ];
@@ -49,7 +49,7 @@ export default function Settings() {
           {tab === "billing" && <BillingRules />}
           {tab === "features" && <ExtraFeatures />}
           {tab === "appearance" && <AppearanceSettings />}
-          {tab === "plan" && <GymOsPlan />}
+          {tab === "plan" && <GymozoPlan />}
           {tab === "account" && <div className="space-y-6"><ChangePassword /><TwoStepCard /><SignOutEverywhereCard /></div>}
           {tab === "log" && <MessageLog />}
         </motion.div>
@@ -317,7 +317,7 @@ function ExtraFeatures() {
 type Saas = { plan: { name: string }; billing_cycle: string; status: string; trial_ends_at: string | null; subscription_ends_at: string | null;
   amount_per_period: number; pay_online_available: boolean; invoices: { id: number; kind: string; amount: number; status: string; paid_at: string | null; period_end: string | null }[] };
 
-function GymOsPlan() {
+function GymozoPlan() {
   const s = useLoad<Saas>(() => api("/billing/saas"));
   const [periods, setPeriods] = useState(1);
   const { busy, error, run } = useSubmit();

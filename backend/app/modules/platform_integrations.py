@@ -37,7 +37,7 @@ def integration_status():
         "razorpay_saas": {"ready": razorpay.platform_keys() is not None,
                           "webhook_url": f"{s.public_api_url.rstrip('/')}/api/v1/webhooks/razorpay/platform",
                           "help": "Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET so gyms can "
-                                  "pay their Gym-OS subscription online."},
+                                  "pay their Gymozo subscription online."},
         "gym_secrets": {"ready": secrets_available(),
                         "help": "Set SECRETS_KEY (long random string) so gyms can connect their own Razorpay."},
         "row_level_security": {"ready": _rls_on(),

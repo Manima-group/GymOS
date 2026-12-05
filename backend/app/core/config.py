@@ -6,7 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    app_name: str = "Gym-OS"
+    app_name: str = "Gymozo"
     environment: str = "dev"  # dev | test | prod
     database_url: str = "postgresql+psycopg://gymos:gymos@localhost:5432/gymos"
 
@@ -37,17 +37,17 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
-    smtp_from: str = "Gym-OS <no-reply@manima.co.in>"
+    smtp_from: str = "Gymozo <no-reply@manima.co.in>"
 
-    # SMS via MSG91 (SMS_PROVIDER=msg91). India needs DLT-approved templates: map each Gym-OS template
+    # SMS via MSG91 (SMS_PROVIDER=msg91). India needs DLT-approved templates: map each Gymozo template
     # name to its MSG91 Flow template id, e.g. MSG91_TEMPLATES={"otp":"64f0...","renewal_due":"64f1..."}
     msg91_auth_key: str = ""
     msg91_templates: dict[str, str] = {}
     msg91_base_url: str = "https://control.msg91.com/api/v5"
 
-    # WhatsApp Cloud API (WHATSAPP_PROVIDER=meta). Map Gym-OS template names to approved WhatsApp template
+    # WhatsApp Cloud API (WHATSAPP_PROVIDER=meta). Map Gymozo template names to approved WhatsApp template
     # names, e.g. WHATSAPP_TEMPLATES={"renewal_due":"gym_renewal_due"}. Parameters are sent in the order
-    # the placeholders appear in the Gym-OS template text.
+    # the placeholders appear in the Gymozo template text.
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_api_version: str = "v21.0"
@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     whatsapp_templates: dict[str, str] = {}
     whatsapp_otp_copy_button: bool = True  # OTP/reset templates are "authentication" templates with a copy-code button
 
-    # Razorpay for Manima's own SaaS billing (gyms paying their Gym-OS subscription online).
+    # Razorpay for Manima's own SaaS billing (gyms paying their Gymozo subscription online).
     # Gyms' member payments use each gym's own Razorpay keys, stored encrypted with SECRETS_KEY.
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""

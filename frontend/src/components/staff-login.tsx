@@ -15,7 +15,7 @@ import { applyTheme } from "@/lib/theme";
 
 /**
  * Staff login. With a gym code (typed, from /g/CODE or ?gym=CODE) it shows that gym's name and logo. A white-label
- * gym gets its own full-screen login with its cover photo, colours and welcome line, and no Gym-OS branding.
+ * gym gets its own full-screen login with its cover photo, colours and welcome line, and no Gymozo branding.
  */
 export function StaffLogin({ fixedCode }: { fixedCode?: string }) {
   const router = useRouter();
@@ -134,7 +134,7 @@ export function StaffLogin({ fixedCode }: { fixedCode?: string }) {
     <AuthLayout>
       <div className="rounded-[28px] bg-white p-7 shadow-lift ring-1 ring-slate-200/70 sm:p-9">
         <h1 className="text-2xl font-bold">Enter your code</h1>
-        <p className="mb-7 mt-1 text-[15px] text-slate-500">Open your authenticator app and type the 6-digit code for Gym-OS. Lost your phone? Use one of your backup codes.</p>
+        <p className="mb-7 mt-1 text-[15px] text-slate-500">Open your authenticator app and type the 6-digit code for Gymozo. Lost your phone? Use one of your backup codes.</p>
         {mfaForm}
       </div>
     </AuthLayout>

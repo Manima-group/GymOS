@@ -1,12 +1,12 @@
 # Integrations
 
-Everything here is **off until configured**. Without credentials, Gym-OS keeps working: messages are
+Everything here is **off until configured**. Without credentials, Gymozo keeps working: messages are
 logged in dev and marked `skipped` in production (never charged), and online payment buttons stay hidden.
 Check what's ready in **Admin → Integrations** (`GET /api/v1/platform/integrations`).
 
 ## SMS — MSG91 (India, DLT)
 1. Register your sender ID and templates on DLT, then create one **Flow** per template in MSG91.
-2. Flow variables can be named like the Gym-OS placeholders (`##name##`, `##gym##`) or positional
+2. Flow variables can be named like the Gymozo placeholders (`##name##`, `##gym##`) or positional
    (`##VAR1##`, `##VAR2##` in the order placeholders appear in `notify.TEMPLATES`). Both are sent.
 3. `.env`:
    ```
@@ -18,7 +18,7 @@ Login OTPs and password-reset codes need `otp` and `password_reset` mapped.
 
 ## WhatsApp — Meta Cloud API
 1. Create approved templates in WhatsApp Manager. Body variables `{{1}}, {{2}}…` follow the order of
-   placeholders in the Gym-OS template text (e.g. `renewal_due`: name, plan, gym, end_date).
+   placeholders in the Gymozo template text (e.g. `renewal_due`: name, plan, gym, end_date).
 2. `otp`/`password_reset` should be **Authentication** templates (copy-code button). Set
    `WHATSAPP_OTP_COPY_BUTTON=false` if you use plain utility templates.
 3. `.env`:
@@ -40,7 +40,7 @@ return 400 (the "From the desk phone" option still works). Also map `win_back`, 
 
 Gyms still need the `reminders_sms` / `reminders_whatsapp` feature and message credits.
 
-## Razorpay — gyms paying Gym-OS (Manima's account)
+## Razorpay — gyms paying Gymozo (Manima's account)
 ```
 RAZORPAY_KEY_ID=rzp_live_...
 RAZORPAY_KEY_SECRET=...
