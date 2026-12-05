@@ -22,7 +22,7 @@ const TABS: TabDef[] = [
   { id: "limits", label: "Limits", icon: SlidersHorizontal },
   { id: "appearance", label: "Theme", icon: Palette },
   { id: "white-label", label: "White-label", icon: Smartphone },
-  { id: "messages", label: "Message credits", icon: MessageSquare },
+  { id: "messages", label: "Messages", icon: MessageSquare },
   { id: "branches", label: "Branches & staff", icon: GitBranch },
   { id: "activity", label: "Activity", icon: History },
   { id: "support", label: "Support access", icon: LifeBuoy },

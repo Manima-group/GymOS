@@ -43,6 +43,29 @@ return 400 (the "From the desk phone" option still works). Also map `win_back`, 
 
 Gyms still need the `reminders_sms` / `reminders_whatsapp` feature and message credits.
 
+### Keeping the shared number safe
+
+Every gym sends from Manima's one WhatsApp number, so `gym_message` (the gym's own wording) is checked
+automatically (`backend/app/core/message_safety.py`); nobody has to approve messages by hand.
+
+- **Content filter:** abusive, adult, hateful, political and gambling words in English, Hindi and Telugu
+  (Latin letters, Devanagari and Telugu script), links other than the gym's own pages / Instagram / Facebook /
+  YouTube / Google Maps, and phone numbers other than the gym's own. The owner is told why; every refusal is
+  logged (`message_blocks`, Manima console > Message safety). Five refusals in a day hold the gym's own
+  wording until the next day and email Manima's admins.
+- **Daily limits:** new gyms 1 group message and 200 own-wording messages a day; after 14 days of sending with
+  nothing blocked, 3 and 1,000. Group messages reach live members and those whose membership ended in the
+  last 30 days. Own wording never uses more than half of Meta's daily limit for the number. All editable in
+  Message safety. Automations over the limit fall back to the standard approved wording.
+- **Quality watch:** the hourly job (`python -m app.jobs.daily`, or `... daily quality` alone) reads
+  `GET /{phone-number-id}?fields=quality_rating,messaging_limit_tier,status`. YELLOW, RED, FLAGGED or
+  RESTRICTED pauses own-wording messages for every gym and emails Manima; GREEN resumes them. Reminders,
+  receipts and login codes are never paused. Manima can also pause by hand.
+- **Per gym:** the gym's Messages tab in the console switches off its own wording or all its WhatsApp/SMS.
+  Owners accept five message rules before their first own-wording message.
+
+Alerts go by email, so set `EMAIL_PROVIDER=smtp` in production.
+
 ## Razorpay — gyms paying Gymozo (Manima's account)
 ```
 RAZORPAY_KEY_ID=rzp_live_...

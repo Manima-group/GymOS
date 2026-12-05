@@ -15,6 +15,7 @@ import { cx, useLoad } from "@/components/ui";
 import { api, auth, fmtDate, fmtTime } from "@/lib/api";
 import type { WhiteLabelAdmin } from "./white-label";
 import type { ThemeAdmin } from "./appearance";
+import { BlockList, MessagingSafetyPanel, type MessagingAdmin } from "./messaging";
 
 /* ---------------- Types ---------------- */
 type Attn = { level: "danger" | "warn" | "info"; code: string; text: string };
@@ -33,6 +34,7 @@ export type Detail = {
   staff: { name: string; role: string; is_active: boolean; last_login_at: string | null }[];
   theme?: ThemeAdmin;
   white_label?: WhiteLabelAdmin;
+  messaging?: MessagingAdmin;
 };
 export type Feature = { key: string; name: string; category: string; description?: string; is_globally_enabled: boolean };
 export type Plan = { id: number; code: string; name: string; price_monthly: number; price_yearly: number; limits: Record<string, number>; features: string[] };
@@ -471,6 +473,8 @@ export function MessagesTab({ x, reload }: Ctx) {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
+        {x.messaging && <MessagingSafetyPanel key={JSON.stringify(x.messaging.off) + x.messaging.off_reason} id={x.id} name={x.name} m={x.messaging} onSaved={reload} />}
+        {x.messaging && <Panel title="Blocked messages" subtitle="Messages the filter stopped before they went out." pad={false}><div className="pt-2"><BlockList blocks={x.messaging.blocked} /></div></Panel>}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 to-slate-800 p-6 text-white shadow-lg">
           <MessageSquare className="absolute -right-4 -top-4 h-32 w-32 text-white/5" />
           <div className="text-sm font-medium text-slate-300">Message credits left</div>

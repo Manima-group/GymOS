@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import {
-  AlarmClock, Cake, CheckCircle2, Clock, Coins, Copy, Gift, HeartHandshake, Hourglass, Megaphone, MessageCircle, Pencil, Plus, Send,
+  AlarmClock, Cake, CheckCircle2, ShieldAlert, ShieldCheck, Clock, Coins, Copy, Gift, HeartHandshake, Hourglass, Megaphone, MessageCircle, Pencil, Plus, Send,
   Smartphone, Sparkles, TicketPercent, UserPlus, Users, Wallet, Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentType } from "react";
@@ -32,12 +32,68 @@ export default function Growth() {
       <PageHeader title="Growth" subtitle="Bring members back, fill your gym with their friends, and keep everyone renewing."
         eyebrow={<span className="inline-flex items-center gap-1.5"><Sparkles className="h-4 w-4" />Good for your members, good for your gym</span>} />
       {tabs.length > 1 && <Tabs id="growth" value={current!} onChange={setTab} tabs={tabs} />}
+      {(current === "auto" || current === "send") && <MessageSafety canEdit={can("settings.write")} />}
       {current === "auto" && <Automations canEdit={can("settings.write")} />}
       {current === "send" && <SendMessage onSent={() => setTab("log")} />}
       {current === "log" && <MessageLog />}
       {current === "coupons" && <Coupons canEdit={can("plans.write")} />}
       {current === "invite" && <Invite canEdit={can("settings.write")} />}
     </>
+  );
+}
+
+/* ======================= shared-number safety ======================= */
+type Safety = {
+  rules: string[]; rules_accepted: boolean; established: boolean; higher_limits_from: string | null; new_gym_days: number;
+  bulk_per_day: number; messages_per_day: number; used_today: { bulk: number; messages: number; blocked: number };
+  recent_ended_days: number; paused: string | null; off: string | null; held: string | null;
+};
+
+function MessageSafety({ canEdit }: { canEdit: boolean }) {
+  const d = useLoad<Safety>(() => api("/growth/safety"));
+  const [open, setOpen] = useState(false);
+  const { busy, error, run } = useSubmit();
+  if (!d.data) return null;
+  const s = d.data;
+  const accept = () => run(async () => { await api("/growth/message-rules/accept", { method: "POST" }); toast.success("Thanks. You can send messages in your own words now."); setOpen(false); d.reload(); });
+  const stop = s.off ?? s.paused ?? s.held;
+  return (
+    <div className="mb-5 space-y-3">
+      {stop && (
+        <div className="flex items-start gap-3 rounded-2xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200">
+          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" /><span>{stop}</span>
+        </div>
+      )}
+      {!s.rules_accepted ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 p-4 text-sm ring-1 ring-amber-200">
+          <ShieldAlert className="h-5 w-5 shrink-0 text-amber-600" />
+          <span className="min-w-0 flex-1 text-amber-900"><b>Read the message rules first.</b> Messages in your own words go out from Gymozo&apos;s WhatsApp number, shared with other gyms.</span>
+          <Button size="sm" onClick={() => setOpen(true)}>Read the rules</Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-white px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200/70">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800"><ShieldCheck className="h-4 w-4 text-emerald-600" />Today</span>
+          <span>Group messages <b className="text-slate-900">{s.used_today.bulk} of {s.bulk_per_day}</b></span>
+          <span>Messages in your words <b className="text-slate-900">{s.used_today.messages} of {s.messages_per_day}</b></span>
+          {!s.established && <span className="text-xs text-slate-500">{s.higher_limits_from ? `Higher limits from ${fmtDate(s.higher_limits_from)}` : `Limits go up after ${s.new_gym_days} days of messages with nothing blocked`}</span>}
+          <button type="button" onClick={() => setOpen(true)} className="ml-auto text-xs font-semibold text-slate-500 hover:text-brand-700">Message rules</button>
+        </div>
+      )}
+      <Modal open={open} onClose={() => setOpen(false)} title="Message rules" subtitle="Gymozo sends your WhatsApp and SMS from one number shared by many gyms. If members report messages as spam, every gym loses it.">
+        <ol className="space-y-2.5">
+          {s.rules.map((r, i) => (
+            <li key={r} className="flex gap-3 text-sm text-slate-700"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>{r}</li>
+          ))}
+        </ol>
+        <p className="mt-4 rounded-2xl bg-slate-50 p-3 text-xs text-slate-500">Group messages reach members with a live membership or one that ended in the last {s.recent_ended_days} days. For anyone else, use &quot;From the desk phone&quot;.</p>
+        <ErrorBox error={error} />
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>
+          {!s.rules_accepted && (canEdit ? <Button loading={busy} onClick={accept}><ShieldCheck className="h-4 w-4" />I agree</Button>
+            : <span className="self-center text-xs text-slate-500">Ask the owner to accept these.</span>)}
+        </div>
+      </Modal>
+    </div>
   );
 }
 
@@ -132,7 +188,7 @@ function RuleEditor({ rule, onClose, onSaved }: { rule: Rule; onClose: () => voi
               <option value="">No coupon</option>
               {coupons.data?.filter((c) => c.is_active).map((c) => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
             </Select></Field>}
-          <p className="text-xs text-slate-500">Your own wording goes out through a general WhatsApp/SMS message template. Until Manima has that template approved, members get the standard wording instead.</p>
+          <p className="text-xs text-slate-500">Your own wording goes out through a general WhatsApp/SMS message template. Until Manima has that template approved, members get the standard wording instead. Gymozo checks your wording for words, links and phone numbers that aren&apos;t allowed; on days your gym is over its limit, members get the standard wording.</p>
           <ErrorBox error={error} />
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} onClick={save}>Save</Button></div>
         </div>
@@ -162,7 +218,7 @@ function PhonePreview({ text, gym }: { text: string; gym?: string }) {
 }
 
 /* ======================= send a message ======================= */
-type Preview = { count: number; too_many: boolean; sample: { id: number; name: string; phone: string }[]; channels: string[]; credits: number; audiences: { key: string; label: string }[] };
+type Preview = { count: number; reachable?: number; too_many: boolean; sample: { id: number; name: string; phone: string }[]; channels: string[]; credits: number; audiences: { key: string; label: string }[] };
 const AUD_ICON: Record<string, ComponentType<{ className?: string }>> = { active: Users, expiring: AlarmClock, expired: Hourglass, inactive: Clock, dues: Wallet, birthday_month: Cake, all: Megaphone };
 const AUD_SHORT: Record<string, string> = { active: "Live members", expiring: "Ending soon", expired: "Recently ended", inactive: "Not coming", dues: "Balance due", birthday_month: "Birthdays", all: "Everyone" };
 const AUD_DAYS: Record<string, number> = { expiring: 7, expired: 30, inactive: 10 };
@@ -180,6 +236,7 @@ function SendMessage({ onSent }: { onSent: () => void }) {
   const coupons = useLoad<{ id: number; code: string; label: string; is_active: boolean }[]>(() => (has("coupons") ? api("/coupons") : Promise.resolve([])));
   const { busy, error, run } = useSubmit();
   const ch = channel || pv.data?.channels[0] || "phone";
+  const reach = ch === "phone" ? pv.data?.count ?? 0 : pv.data?.reachable ?? pv.data?.count ?? 0;
   const coupon = coupons.data?.find((c) => String(c.id) === couponId);
   const preview = text.replace(/\{([a-z_]+)\}/g, (m, k) => ({ name: pv.data?.sample[0]?.name.split(" ")[0] ?? "Ravi", gym: org?.name ?? "", code: coupon?.code ?? "", offer: coupon?.label ?? "" } as Record<string, string>)[k] ?? m);
   const send = () => run(async () => {
@@ -243,19 +300,23 @@ function SendMessage({ onSent }: { onSent: () => void }) {
                 ch === c ? "bg-brand-50 ring-brand-300" : "bg-white ring-slate-200 hover:ring-brand-200")}>
                 <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">{c === "phone" ? <Smartphone className="h-4 w-4" /> : <MessageCircle className="h-4 w-4" />}
                   {c === "phone" ? "From the desk phone" : c === "whatsapp" ? "WhatsApp" : "SMS"}</div>
-                <div className="mt-1 text-xs text-slate-500">{c === "phone" ? "Free. Tap each link to send from your WhatsApp." : `Automatic. ${pv.data?.count ?? 0} credits (you have ${pv.data?.credits ?? 0}).`}</div>
+                <div className="mt-1 text-xs text-slate-500">{c === "phone" ? "Free. Tap each link to send from your WhatsApp." : `Automatic. ${pv.data?.reachable ?? pv.data?.count ?? 0} credits (you have ${pv.data?.credits ?? 0}).`}</div>
               </button>
             ))}
           </div>
+          {ch !== "phone" && pv.data && reach < pv.data.count && (
+            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">{pv.data.count - reach} of these members haven&apos;t had a live membership lately, so they&apos;re left out of WhatsApp/SMS. Reach them from the desk phone.</p>
+          )}
           <ErrorBox error={error} />
-          <Button className="mt-4 w-full" size="lg" disabled={!pv.data?.count || text.trim().length < 5} loading={busy}
-            onClick={() => (ch === "phone" ? send() : setConfirm(true))}><Send className="h-4 w-4" />{ch === "phone" ? "Get WhatsApp links" : `Send to ${pv.data?.count ?? 0} members`}</Button>
+          <Button className="mt-4 w-full" size="lg" disabled={!reach || text.trim().length < 5} loading={busy}
+            onClick={() => (ch === "phone" ? send() : setConfirm(true))}><Send className="h-4 w-4" />{ch === "phone" ? "Get WhatsApp links" : `Send to ${reach} members`}</Button>
         </Card>
       </div>
       <div className="lg:sticky lg:top-6 lg:self-start"><PhonePreview text={preview} gym={org?.name} /></div>
 
-      <Modal open={confirm} onClose={() => setConfirm(false)} title={`Send to ${pv.data?.count ?? 0} members?`} subtitle={`By ${ch === "whatsapp" ? "WhatsApp" : "SMS"}. This uses ${pv.data?.count ?? 0} message credits and can't be undone.`}>
+      <Modal open={confirm} onClose={() => setConfirm(false)} title={`Send to ${reach} members?`} subtitle={`By ${ch === "whatsapp" ? "WhatsApp" : "SMS"}. This uses ${reach} message credits and can't be undone.`}>
         <p className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-700">{preview}</p>
+        <ErrorBox error={error} />
         <div className="mt-4 flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirm(false)}>Cancel</Button><Button loading={busy} onClick={send}><Send className="h-4 w-4" />Send now</Button></div>
       </Modal>
       <Modal open={!!links} onClose={() => setLinks(null)} wide title="Send from your phone" subtitle="Tap each name to open WhatsApp with the message ready. Ticked names are done.">

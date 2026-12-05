@@ -13,10 +13,11 @@ from app.core.audit import audit
 from app.core.db import get_db, utcnow
 from app.core.deps import require_platform_admin
 from app.core import brand, themes
+from app.core import message_safety as safety
 from app.core.entitlements import effective_limits, enabled_features, usage
 from app.core.errors import bad_request, not_found
 from app.models import (
-    AuditLog, Branch, Feature, GymBanner, Member, Organization, OrgFeatureOverride, OrgStatus, OrgUser, Plan, PlanFeature,
+    AuditLog, Branch, Feature, GymBanner, Member, MessageBlock, Organization, OrgFeatureOverride, OrgStatus, OrgUser, Plan, PlanFeature,
     SaasInvoice, StaffRole, User,
 )
 from app.modules.onboarding import SignupIn, create_organization
@@ -234,6 +235,7 @@ def tenant_detail(org_id: int, db: Session = Depends(get_db)):
         "setup": _setup(db, org),
         "theme": themes.admin_view(db, org),
         "white_label": _white_label_view(db, org),
+        "messaging": _messaging_view(db, org),
         "invoices": [{"id": i.id, "kind": i.kind, "amount": i.amount, "period_start": i.period_start,
                       "period_end": i.period_end, "credits": i.credits, "status": i.status, "paid_at": i.paid_at}
                      for i in invoices],
@@ -488,3 +490,90 @@ def audit_log(org_id: int | None = None, limit: int = Query(100, ge=1, le=500), 
     return [{"id": a.id, "org_id": a.org_id, "org_name": org_name, "user_id": a.user_id, "user_name": user_name,
              "action": a.action, "entity": a.entity, "entity_id": a.entity_id, "data": a.data, "at": a.created_at}
             for a, user_name, org_name in db.execute(stmt)]
+
+
+# ======================= shared WhatsApp number safety =======================
+def _messaging_view(db: Session, org: Organization) -> dict:
+    m = org.messaging or {}
+    st = safety.status(db, org)
+    return {"off": safety.org_off(org), "off_reason": m.get("off_reason", ""), "off_at": m.get("off_at"),
+            "rules_accepted": st["rules_accepted"], "rules_accepted_at": m.get("rules_accepted_at"),
+            "established": st["established"], "higher_limits_from": st["higher_limits_from"],
+            "bulk_per_day": st["bulk_per_day"], "messages_per_day": st["messages_per_day"],
+            "used_today": st["used_today"],
+            "blocked": [_block_out(b, org.name) for b in db.scalars(
+                select(MessageBlock).where(MessageBlock.org_id == org.id).order_by(MessageBlock.id.desc()).limit(20))]}
+
+
+def _block_out(b: MessageBlock, gym: str) -> dict:
+    return {"id": b.id, "org_id": b.org_id, "gym": gym, "channel": b.channel, "source": b.source, "text": b.text,
+            "reason": b.reason, "at": b.created_at}
+
+
+@router.get("/messaging")
+def messaging_overview(db: Session = Depends(get_db)):
+    lim = safety.limits(db)
+    week = utcnow() - timedelta(days=7)
+    blocks = db.execute(select(MessageBlock, Organization.name).join(Organization, Organization.id == MessageBlock.org_id)
+                        .order_by(MessageBlock.id.desc()).limit(100)).all()
+    off = [{"org_id": o.id, "name": o.name, "off": safety.org_off(o), "reason": (o.messaging or {}).get("off_reason", ""),
+            "at": (o.messaging or {}).get("off_at")}
+           for o in db.scalars(select(Organization).order_by(Organization.name)) if safety.org_off(o)]
+    return {"limits": lim, "defaults": safety.DEFAULTS, "quality": safety.quality(db), "paused": safety.paused(db, lim),
+            "rules": safety.MESSAGE_RULES, "gyms_off": off,
+            "blocked_last_7_days": db.scalar(select(func.count()).select_from(MessageBlock)
+                                             .where(MessageBlock.created_at >= week)) or 0,
+            "blocked": [_block_out(b, name) for b, name in blocks]}
+
+
+class MessagingLimitsIn(BaseModel):
+    new_gym_days: int | None = Field(None, ge=0, le=90)
+    new_bulk_per_day: int | None = Field(None, ge=0, le=20)
+    new_messages_per_day: int | None = Field(None, ge=0, le=10000)
+    bulk_per_day: int | None = Field(None, ge=0, le=20)
+    messages_per_day: int | None = Field(None, ge=0, le=100000)
+    blocked_tries_per_day: int | None = Field(None, ge=1, le=50)
+    recent_ended_days: int | None = Field(None, ge=0, le=365)
+    number_share_percent: int | None = Field(None, ge=0, le=100)
+    auto_pause: bool | None = None
+    manual_pause: bool | None = None
+
+
+@router.put("/messaging")
+def set_messaging_limits(body: MessagingLimitsIn, admin: User = Depends(require_platform_admin),
+                         db: Session = Depends(get_db)):
+    changes = body.model_dump(exclude_none=True)
+    safety.set_value(db, "messaging", {**safety.get_value(db, "messaging"), **changes})
+    audit(db, "messaging.limits", user_id=admin.id, changes={k: str(v) for k, v in changes.items()})
+    db.commit()
+    return messaging_overview(db)
+
+
+@router.post("/messaging/check-quality")
+def check_quality_now(db: Session = Depends(get_db)):
+    q = safety.check_whatsapp_quality(db)
+    if q is None:
+        raise bad_request("WhatsApp isn't connected yet (WHATSAPP_PROVIDER=meta, WHATSAPP_TOKEN and "
+                          "WHATSAPP_PHONE_NUMBER_ID), so there's no number to check.")
+    db.commit()
+    return messaging_overview(db)
+
+
+class TenantMessagingIn(BaseModel):
+    off: str | None = Field(None, pattern="^(free_text|all)$")
+    reason: str = Field("", max_length=300)
+
+
+@router.put("/tenants/{org_id}/messaging")
+def set_tenant_messaging(org_id: int, body: TenantMessagingIn, admin: User = Depends(require_platform_admin),
+                         db: Session = Depends(get_db)):
+    """One-click switch: 'free_text' stops the gym's own wording, 'all' every WhatsApp/SMS, None turns them on."""
+    org = _org(db, org_id)
+    m = dict(org.messaging or {})
+    m.update({"off": body.off, "off_reason": body.reason.strip() if body.off else "",
+              "off_at": utcnow().isoformat() if body.off else None})
+    org.messaging = m
+    audit(db, "tenant.messaging", user_id=admin.id, org_id=org.id, entity="organization", entity_id=org.id,
+          off=body.off or "on", reason=body.reason)
+    db.commit()
+    return _messaging_view(db, org)

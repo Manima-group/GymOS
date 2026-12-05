@@ -3,7 +3,8 @@ import Link from "next/link";
 import { GymozoMark, Wordmark } from "@/components/brand";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { Building2, History, LayoutDashboard, Layers, LogOut, Menu, Plug, Search, ShieldCheck, ToggleRight, X } from "lucide-react";
+import { Building2, History, LayoutDashboard, Layers, LogOut, Menu, MessageSquareWarning, Plug, Search, ShieldAlert, ShieldCheck, ToggleRight, X } from "lucide-react";
+import { api } from "@/lib/api";
 import { cx } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { Avatar, FeedbackProvider } from "./kit";
@@ -14,6 +15,7 @@ const NAV: Item[] = [
   { href: "/admin/tenants", label: "Gyms", hint: "Every gym using Gymozo", icon: Building2 },
   { href: "/admin/plans", label: "Plans & prices", hint: "Basic, Plus, Premium", icon: Layers },
   { href: "/admin/features", label: "Features for everyone", hint: "Switch a feature off for all gyms", icon: ToggleRight },
+  { href: "/admin/messaging", label: "Message safety", hint: "Shared WhatsApp number: quality, limits, blocked messages", icon: MessageSquareWarning },
   { href: "/admin/integrations", label: "Integrations", hint: "SMS, WhatsApp, email and Razorpay status", icon: Plug },
   { href: "/admin/audit", label: "Activity log", hint: "Who changed what, and when", icon: History },
   { href: "/admin/security", label: "My security", hint: "Two-step login and sign out everywhere", icon: ShieldCheck },
@@ -25,6 +27,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const { me, logout } = useSession();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [paused, setPaused] = useState<string | null>(null);
+  useEffect(() => {  // shared WhatsApp number paused (quality dropped or Manima paused it): show it on every page
+    api("/platform/messaging", { org: false }).then((r) => setPaused(r.paused)).catch(() => setPaused(null));
+  }, [path]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setOpen(false), [path]);
@@ -108,6 +114,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
           {me && !me.two_factor_enabled && !path.startsWith("/admin/security") && (
             <Link href="/admin/security" className="mb-6 flex items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 ring-1 ring-amber-200">
               <ShieldCheck className="h-5 w-5 shrink-0" />Turn on two-step login for this admin account. In production the console stays locked until you do.
+            </Link>
+          )}
+          {paused && !path.startsWith("/admin/messaging") && (
+            <Link href="/admin/messaging" className="mb-6 flex items-center gap-3 rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900 ring-1 ring-rose-200">
+              <ShieldAlert className="h-5 w-5 shrink-0" />{paused} Open Message safety.
             </Link>
           )}
           {children}

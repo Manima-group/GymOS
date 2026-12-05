@@ -315,6 +315,19 @@ class MessageCampaign(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class MessageBlock(Base):
+    """A gym-written WhatsApp/SMS message the content filter refused (core/message_safety.py)."""
+    __tablename__ = "message_blocks"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    channel: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(30))  # campaign | automation:<rule>
+    text: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class Coupon(Base, TimestampMixin):
     """A discount code for memberships (feature coupons)."""
     __tablename__ = "coupons"
