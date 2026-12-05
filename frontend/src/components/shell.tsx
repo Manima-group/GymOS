@@ -152,7 +152,7 @@ export function Shell({ nav, title, children, extra, setup }: { nav: NavItem[]; 
         </Modal>
       )}
       <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-10">
-        <motion.div key={path} initial={PAGE_ENTER[motionStyle]} animate={PAGE_SHOW} transition={{ duration: motionStyle === "glide" ? 0.45 : 0.5, ease: [0.22, 1, 0.36, 1] }}>
+        <motion.div key={path} initial={PAGE_ENTER[motionStyle]} animate={{ ...PAGE_SHOW, transitionEnd: { filter: "none", transform: "none" } }} transition={{ duration: motionStyle === "glide" ? 0.45 : 0.5, ease: [0.22, 1, 0.36, 1] }}>
           {children}
         </motion.div>
       </main>

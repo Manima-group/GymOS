@@ -6,6 +6,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, ArrowRight, Inbox, Loader2, Lock, X } from "lucide-react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ComponentType, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
@@ -185,16 +186,40 @@ export function statusTone(s?: string): keyof typeof badgeTone {
 }
 
 /* ---------------- Dialog ---------------- */
+/**
+ * Renders children at the end of <body>. Pop-ups must sit outside the page's animated wrapper: a transform or
+ * filter on an ancestor turns `position: fixed` into "fixed to that wrapper", which put dialogs off screen.
+ */
+export function Portal({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready ? createPortal(children, document.body) : null;
+}
+
+/** Stops the page behind an open pop-up from scrolling, and keeps it where it was. */
+export function useScrollLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const html = document.documentElement;
+    const prevOverflow = html.style.overflow;
+    const prevPad = html.style.paddingRight;
+    const gap = window.innerWidth - html.clientWidth;
+    html.style.overflow = "hidden";
+    if (gap > 0) html.style.paddingRight = `${gap}px`;
+    return () => { html.style.overflow = prevOverflow; html.style.paddingRight = prevPad; };
+  }, [active]);
+}
+
 export function Modal({ open, onClose, title, subtitle, children, wide }: { open: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode; wide?: boolean }) {
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", h); document.body.style.overflow = prev; };
+    return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
+  useScrollLock(open);
   return (
+    <Portal>
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4"
@@ -216,6 +241,7 @@ export function Modal({ open, onClose, title, subtitle, children, wide }: { open
         </motion.div>
       )}
     </AnimatePresence>
+    </Portal>
   );
 }
 

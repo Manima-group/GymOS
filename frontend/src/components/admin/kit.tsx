@@ -4,7 +4,7 @@ import { CheckCircle2, CircleAlert, HelpCircle, Info, X } from "lucide-react";
 import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
 } from "react";
-import { cx } from "@/components/ui";
+import { cx, Portal, useScrollLock } from "@/components/ui";
 import { statusMeta, type Tone } from "./copy";
 
 /* ---------------- Pills ---------------- */
@@ -275,12 +275,12 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", h);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", h); document.body.style.overflow = prev; };
+    return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
+  useScrollLock(open);
   if (!open) return null;
   return (
+    <Portal>
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div className="adm-fade absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={onClose} />
       <div role="dialog" aria-modal="true"
@@ -296,6 +296,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         {footer && <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-4 sm:flex-row sm:justify-end">{footer}</div>}
       </div>
     </div>
+    </Portal>
   );
 }
 
