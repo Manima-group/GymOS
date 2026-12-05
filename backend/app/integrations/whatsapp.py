@@ -9,6 +9,13 @@ from app.core.config import get_settings
 from app.integrations.common import ProviderError, ProviderNotConfigured, template_vars
 
 
+def _param(value) -> str:
+    """Meta rejects template parameters containing new lines, tabs or more than 4 spaces in a row (error 132018),
+    so a gym's multi-line message is sent on one line."""
+    text = " ".join(str(value or "").split())
+    return text or "-"
+
+
 def configured() -> bool:
     s = get_settings()
     return bool(s.whatsapp_token and s.whatsapp_phone_number_id and s.whatsapp_templates)
@@ -27,11 +34,15 @@ def send_template(phone: str, template: str, payload: dict) -> str:
         raise ProviderNotConfigured(f"No WhatsApp template mapped for '{template}' (WHATSAPP_TEMPLATES)")
     digits = "".join(c for c in phone if c.isdigit())
     to = digits if len(digits) > 10 else "91" + digits
-    params = [{"type": "text", "text": str(payload.get(k, "")) or "-"} for k in template_vars(template)]
+    auth = template in ("otp", "password_reset") and s.whatsapp_otp_copy_button
+    # Authentication templates have Meta's fixed wording ("{{1}} is your verification code.") with the code as
+    # their only variable, so only the code is sent (password_reset's {minutes} is set as the template's expiry).
+    keys = ["code"] if auth else template_vars(template)
+    params = [{"type": "text", "text": _param(payload.get(k, ""))} for k in keys]
     tpl: dict = {"name": name, "language": {"code": s.whatsapp_language}}
     if params:
         tpl["components"] = [{"type": "body", "parameters": params}]
-        if template in ("otp", "password_reset") and s.whatsapp_otp_copy_button:  # authentication templates also need the code on the button
+        if auth:  # authentication templates also need the code on the copy-code button
             tpl["components"].append({"type": "button", "sub_type": "url", "index": "0",
                                       "parameters": [{"type": "text", "text": str(payload.get("code", ""))}]})
     resp = httpx.post(

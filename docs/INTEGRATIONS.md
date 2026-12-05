@@ -19,8 +19,11 @@ Login OTPs and password-reset codes need `otp` and `password_reset` mapped.
 ## WhatsApp — Meta Cloud API
 1. Create approved templates in WhatsApp Manager. Body variables `{{1}}, {{2}}…` follow the order of
    placeholders in the Gymozo template text (e.g. `renewal_due`: name, plan, gym, end_date).
-2. `otp`/`password_reset` should be **Authentication** templates (copy-code button). Set
+2. `otp`/`password_reset` should be **Authentication** templates (copy-code button). Meta fixes their wording
+   (`{{1}} is your verification code.`), so Gymozo sends only the code, in the body and on the button. Set
    `WHATSAPP_OTP_COPY_BUTTON=false` if you use plain utility templates.
+   Create every template in the language **English** (`en`), or set `WHATSAPP_LANGUAGE` to the code you used.
+   The API version defaults to `v24.0` (`WHATSAPP_API_VERSION`); Meta switches off v21.0 on 21 Jan 2027.
 3. `.env`:
    ```
    WHATSAPP_PROVIDER=meta

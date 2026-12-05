@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # the placeholders appear in the Gymozo template text.
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
-    whatsapp_api_version: str = "v21.0"
+    whatsapp_api_version: str = "v24.0"  # v21.0 stops working on 21 Jan 2027
     whatsapp_language: str = "en"
     whatsapp_templates: dict[str, str] = {}
     whatsapp_otp_copy_button: bool = True  # OTP/reset templates are "authentication" templates with a copy-code button
