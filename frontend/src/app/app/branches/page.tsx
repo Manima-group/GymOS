@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Download, LocateFixed, MapPin, MonitorSmartphone, Plus } from "lucide-react";
 import { CheckinSettings, LocationBanner, type CheckinBranch } from "@/components/checkin-settings";
 import { PageHeader } from "@/components/shell";
-import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Spinner, useLoad, useSubmit } from "@/components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Portal, Spinner, useLoad, useScrollLock, useSubmit } from "@/components/ui";
 import { ApiError, api, openAuthed } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
@@ -95,7 +95,9 @@ function LiveQr({ branch, onClose }: { branch: B; onClose: () => void }) {
     tick();
     return () => { stopped = true; clearTimeout(t); };
   }, [branch.id]);
+  useScrollLock(true);
   return (
+    <Portal>
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink p-6 text-white" onClick={onClose}>
       <div className="text-3xl font-bold">{branch.name}</div>
       <div className="mb-6 text-slate-300">{branch.area} • Scan to check in</div>
@@ -103,6 +105,7 @@ function LiveQr({ branch, onClose }: { branch: B; onClose: () => void }) {
       {problem && <div className="mt-4 text-sm text-amber-300">{problem}</div>}
       <div className="mt-6 text-sm text-slate-400">Code refreshes automatically. Tap anywhere to close.</div>
     </div>
+    </Portal>
   );
 }
 
