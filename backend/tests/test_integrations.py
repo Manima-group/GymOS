@@ -257,3 +257,13 @@ def test_password_reset_whatsapp_sends_only_the_code(client, settings, monkeypat
     comps = fake.calls[0]["json"]["template"]["components"]
     assert [p["text"] for p in comps[0]["parameters"]] == ["123456"]
     assert comps[1]["parameters"][0]["text"] == "123456"
+
+
+def test_whatsapp_params_have_no_line_breaks(settings, monkeypatch):
+    fake = FakeHttp({"messages": [{"id": "wamid.4"}]})
+    monkeypatch.setattr(whatsapp, "httpx", fake)
+    settings(whatsapp_provider="meta", whatsapp_token="TOK", whatsapp_phone_number_id="123",
+             whatsapp_templates={"gym_message": "gym_message"})
+    whatsapp.send_template("9777700003", "gym_message", {"text": "Gym closed Sunday.\n\nOpen Monday     6 AM\t!"})
+    params = fake.calls[0]["json"]["template"]["components"][0]["parameters"]
+    assert params[0]["text"] == "Gym closed Sunday. Open Monday 6 AM !"
