@@ -245,3 +245,15 @@ def test_only_owner_manages_saas_billing(client):
     mgr = Api(client).login("9666600002", "MgrPass1234")
     mgr.org_id = owner.org_id
     assert mgr.get("/billing/saas").status_code == 403
+
+
+def test_password_reset_whatsapp_sends_only_the_code(client, settings, monkeypatch):
+    """Authentication templates take the code as their only variable; extra body params are rejected by Meta."""
+    fake = FakeHttp({"messages": [{"id": "wamid.3"}]})
+    monkeypatch.setattr(whatsapp, "httpx", fake)
+    settings(whatsapp_provider="meta", whatsapp_token="TOK", whatsapp_phone_number_id="123",
+             whatsapp_templates={"password_reset": "gym_reset_code"})
+    whatsapp.send_template("9777700002", "password_reset", {"code": "123456", "minutes": 15})
+    comps = fake.calls[0]["json"]["template"]["components"]
+    assert [p["text"] for p in comps[0]["parameters"]] == ["123456"]
+    assert comps[1]["parameters"][0]["text"] == "123456"

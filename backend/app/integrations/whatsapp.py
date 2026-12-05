@@ -27,11 +27,15 @@ def send_template(phone: str, template: str, payload: dict) -> str:
         raise ProviderNotConfigured(f"No WhatsApp template mapped for '{template}' (WHATSAPP_TEMPLATES)")
     digits = "".join(c for c in phone if c.isdigit())
     to = digits if len(digits) > 10 else "91" + digits
-    params = [{"type": "text", "text": str(payload.get(k, "")) or "-"} for k in template_vars(template)]
+    auth = template in ("otp", "password_reset") and s.whatsapp_otp_copy_button
+    # Authentication templates have Meta's fixed wording ("{{1}} is your verification code.") with the code as
+    # their only variable, so only the code is sent (password_reset's {minutes} is set as the template's expiry).
+    keys = ["code"] if auth else template_vars(template)
+    params = [{"type": "text", "text": str(payload.get(k, "")) or "-"} for k in keys]
     tpl: dict = {"name": name, "language": {"code": s.whatsapp_language}}
     if params:
         tpl["components"] = [{"type": "body", "parameters": params}]
-        if template in ("otp", "password_reset") and s.whatsapp_otp_copy_button:  # authentication templates also need the code on the button
+        if auth:  # authentication templates also need the code on the copy-code button
             tpl["components"].append({"type": "button", "sub_type": "url", "index": "0",
                                       "parameters": [{"type": "text", "text": str(payload.get("code", ""))}]})
     resp = httpx.post(
