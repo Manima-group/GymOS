@@ -1,6 +1,6 @@
 "use client";
 /** Building blocks for the Manima admin console: pills, tooltips, tabs, toggles, dialogs, toasts, KPIs. */
-import { CheckCircle2, CircleAlert, HelpCircle, Info, X } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, HelpCircle, Info, X } from "lucide-react";
 import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode,
 } from "react";
@@ -182,29 +182,63 @@ export function Segmented<T extends string>({ value, onChange, options, size = "
 export type TabDef = { id: string; label: string; icon?: React.ComponentType<{ className?: string }>; badge?: ReactNode };
 export function Tabs({ tabs, value, onChange }: { tabs: TabDef[]; value: string; onChange: (id: string) => void }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const box = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState({ left: 0, width: 0 });
+  const [more, setMore] = useState({ left: false, right: false });
+  // when the tabs don't fit, show arrows on the side(s) with hidden tabs, so it's clear there are more
+  const measure = () => {
+    const el = box.current;
+    if (el) setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  };
   useEffect(() => {
     const el = refs.current[value];
     if (el) {
       setBar({ left: el.offsetLeft, width: el.offsetWidth });
       el.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
     }
+    measure();
   }, [value, tabs.length]);
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const scroll = (dir: number) => box.current?.scrollBy({ left: dir * Math.max(200, (box.current?.clientWidth ?? 400) * 0.6), behavior: "smooth" });
+  const arrow = "absolute top-0 z-10 flex h-full items-center px-1.5 pb-1";
   return (
-    <div className="relative -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0 [scrollbar-width:none]">
-      <div role="tablist" className="relative flex min-w-max gap-1 border-b border-slate-200">
-        {tabs.map((t) => (
-          <button key={t.id} ref={(el) => { refs.current[t.id] = el; }} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-            className={cx("flex items-center gap-2 px-3.5 pb-3 pt-2 text-sm font-semibold transition",
-              value === t.id ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
-            {t.icon && <t.icon className="h-4 w-4" />}
-            {t.label}
-            {t.badge}
-          </button>
-        ))}
-        <span className="absolute -bottom-px h-0.5 rounded-full bg-brand-500 transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
-          style={{ left: bar.left, width: bar.width }} />
+    <div className="relative -mx-4 sm:mx-0">
+      <div ref={box} onScroll={measure}
+        className="overflow-x-auto px-4 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div role="tablist" className="relative flex min-w-max gap-1 border-b border-slate-200">
+          {tabs.map((t) => (
+            <button key={t.id} ref={(el) => { refs.current[t.id] = el; }} role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
+              className={cx("flex items-center gap-2 whitespace-nowrap px-3.5 pb-3 pt-2 text-sm font-semibold transition",
+                value === t.id ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
+              {t.icon && <t.icon className="h-4 w-4" />}
+              {t.label}
+              {t.badge}
+            </button>
+          ))}
+          <span className="absolute -bottom-px h-0.5 rounded-full bg-brand-500 transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]"
+            style={{ left: bar.left, width: bar.width }} />
+        </div>
       </div>
+      {more.left && (
+        <div className={cx(arrow, "left-0 bg-gradient-to-r from-[#f6f7f9] from-60% to-transparent pr-6")}>
+          <button type="button" aria-label="Show earlier tabs" onClick={() => scroll(-1)}
+            className="grid h-8 w-8 place-items-center rounded-full bg-white text-slate-700 shadow-md ring-1 ring-slate-200 transition hover:text-brand-600">
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      {more.right && (
+        <div className={cx(arrow, "right-0 bg-gradient-to-l from-[#f6f7f9] from-60% to-transparent pl-6")}>
+          <button type="button" aria-label="Show more tabs" onClick={() => scroll(1)}
+            className="grid h-8 w-8 place-items-center rounded-full bg-white text-slate-700 shadow-md ring-1 ring-slate-200 transition hover:text-brand-600">
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
